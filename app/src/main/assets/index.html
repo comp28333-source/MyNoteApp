@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<script>
+(function() {
+  if (window.__apkBridgeReady) return;
+  window.__apkBridgeReady = true;
+  var stateApi = {
+    get: function(key) {
+      if (!window.AndroidBridge) return null;
+      var raw = window.AndroidBridge.getItem(String(key));
+      if (!raw || raw === 'null') return null;
+      try { return JSON.parse(raw); } catch (e) { return null; }
+    },
+    set: function(key, val) {
+      if (!window.AndroidBridge) return;
+      window.AndroidBridge.setItem(String(key), (val === undefined) ? 'null' : JSON.stringify(val));
+    },
+    remove: function(key) { if (window.AndroidBridge) window.AndroidBridge.removeItem(String(key)); },
+    all: function() {
+      if (!window.AndroidBridge) return {};
+      try { return JSON.parse(window.AndroidBridge.getAllJson()); } catch (e) { return {}; }
+    }
+  };
+  window.SharedState = stateApi;
+  window.BlockState = stateApi;
+  var origRevoke = URL.revokeObjectURL;
+  URL.revokeObjectURL = function(url) {
+    setTimeout(function() { try { origRevoke.call(URL, url); } catch (e) {} }, 2500);
+  };
+  document.addEventListener('click', function(ev) {
+    var el = ev.target;
+    while (el && el.tagName !== 'A') el = el.parentElement;
+    if (!el) return;
+    var href = el.getAttribute('href') || '';
+    if (href.indexOf('blob:') !== 0 && href.indexOf('data:') !== 0) return;
+    ev.preventDefault();
+    var fileName = el.getAttribute('download') || ('download_' + Date.now() + '.bin');
+    if (href.indexOf('data:') === 0) {
+      var comma = href.indexOf(',');
+      if (comma > 0 && window.AndroidBridge) {
+        var mime = href.substring(5, comma).split(';')[0] || 'application/octet-stream';
+        window.AndroidBridge.saveBase64File(fileName, mime, href.substring(comma + 1));
+      }
+    } else {
+      fetch(href).then(function(r) { return r.blob(); }).then(function(blob) {
+        var reader = new FileReader();
+        reader.onloadend = function() {
+          var res = reader.result || '';
+          var idx = res.indexOf(',');
+          if (idx > 0 && window.AndroidBridge) {
+            window.AndroidBridge.saveBase64File(fileName, blob.type || 'application/octet-stream', res.substring(idx + 1));
+          }
+        };
+        reader.readAsDataURL(blob);
+      }).catch(function() {});
+    }
+  }, true);
+})();
+</script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
+  <title>blNotes</title>
+  <style>
+    :root {
+      --bg-black: var(--bg, #181c23);
+      --appbar-bg: var(--surface, #202630);
+      --appbar-hover: var(--surface-alt, #262d39);
+      --fab-bg: var(--accent, #007aff);
+      --fab-active: color-mix(in srgb, var(--accent, #007aff) 85%, #ffffff 15%);
+      --fab-icon: var(--accent-contrast, #ffffff);
+      --divider-color: var(--border-subtle, rgba(255,255,255,0.08));
+      --text-primary: var(--text, #eef2f7);
+      --text-secondary: var(--text-muted, #8d99ab);
+      --surface-elevated: var(--surface, #202630);
+      --surface-toolbar: var(--surface-alt, #262d39);
+      --input-bg: rgba(255,255,255,0.06);
+      --accent-amber: #FFD54F;
+      --danger-red: #ef4444;
+    }
+    html[data-theme="amoled"] {
+      --bg-black: #000000;
+      --appbar-bg: #0b0d12;
+      --appbar-hover: #141821;
+      --surface: #0e1117;
+      --surface-elevated: #0e1117;
+      --surface-toolbar: #141821;
+      --surface-alt: #141821;
+      --divider-color: rgba(255,255,255,0.09);
+      --text-primary: #f4f6f9;
+      --text-secondary: #8a94a6;
+      --input-bg: rgba(255,255,255,0.06);
+    }
+    html[data-theme="light"] {
+      --bg-black: #f2f4f8;
+      --appbar-bg: #ffffff;
+      --appbar-hover: #eef1f6;
+      --surface: #ffffff;
+      --surface-elevated: #ffffff;
+      --surface-toolbar: #f7f8fb;
+      --surface-alt: #eef1f6;
+      --divider-color: rgba(15,23,42,0.1);
+      --text-primary: #141a24;
+      --text-secondary: #64748b;
+      --input-bg: rgba(15,23,42,0.05);
+      --shadow-dark: rgba(15,23,42,0.12);
+      --shadow-light: rgba(255,255,255,0.9);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; padding: 0 !important; background-color: var(--bg-black); color: var(--text-primary); font-family: var(--font-family, 'Segoe UI', system-ui, sans-serif); overflow: hidden; user-select: none; }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text-secondary) 40%, transparent); border-radius: 4px; }
+    #app-container { position: relative; width: 100%; height: 100%; max-width: 960px; margin: 0 auto; background-color: var(--bg-black); display: flex; flex-direction: column; overflow: hidden; }
+    @media (min-width: 768px) { #app-container { border-left: 1px solid var(--divider-color); border-right: 1px solid var(--divider-color); } }
+    .hidden { display: none !important; }
+    .appbar { height: 54px; min-height: 54px; background-color: var(--appbar-bg); border-bottom: 1px solid var(--divider-color); padding: 0 6px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px var(--shadow-dark, rgba(0, 0, 0, 0.25)); z-index: 20; flex-shrink: 0; }
+    .appbar-left, .appbar-right { display: flex; align-items: center; gap: 1px; position: relative; min-width: 0; }
+    .appbar-title { font-size: clamp(16px, var(--font-size, 18px), 20px); font-weight: 600; color: var(--text-primary); margin-left: 6px; letter-spacing: 0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .icon-btn { width: 38px; height: 38px; border: none; background: transparent; color: var(--text-primary); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; flex-shrink: 0; padding: 0; box-shadow: none; position: relative; }
+    @media (max-width: 390px) { .icon-btn { width: 35px; height: 35px; } }
+    .icon-btn:hover { background-color: color-mix(in srgb, var(--text-primary) 10%, transparent); }
+    .icon-btn:active { background-color: color-mix(in srgb, var(--text-primary) 18%, transparent); }
+    .icon-btn.active { background-color: color-mix(in srgb, var(--fab-bg) 22%, transparent); color: var(--fab-bg); }
+    .icon-btn svg { width: 19px; height: 19px; }
+    .sync-dot { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-amber); box-shadow: 0 0 0 1.5px var(--appbar-bg); }
+    @keyframes spinSync { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .icon-btn.syncing svg { animation: spinSync 0.9s linear infinite; color: var(--fab-bg); }
+    .search-bar-wrap, .selection-bar-wrap { display: flex; align-items: center; width: 100%; justify-content: space-between; gap: 4px; }
+    .search-input { flex: 1; background: transparent; border: none; box-shadow: none; color: var(--text-primary); font-size: 16px; padding: 8px 4px; outline: none; user-select: text; }
+    .search-input::placeholder { color: var(--text-secondary); }
+    .folder-chips-bar { display: flex; align-items: center; gap: 7px; padding: 9px 10px; background: var(--appbar-bg); border-bottom: 1px solid var(--divider-color); overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+    .folder-chips-bar::-webkit-scrollbar { display: none; }
+    .folder-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease; box-shadow: none; }
+    .folder-chip.active { background: color-mix(in srgb, var(--fab-bg) 20%, transparent); border-color: var(--fab-bg); color: var(--fab-bg); font-weight: 700; }
+    .folder-chip.add-chip { border-style: dashed; color: var(--text-secondary); }
+    .chip-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .chip-count { font-size: 11px; opacity: 0.7; }
+    .trash-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; background: color-mix(in srgb, var(--danger-red) 12%, var(--appbar-bg)); border-bottom: 1px solid var(--divider-color); font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+    .trash-empty-btn { padding: 4px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--danger-red) 50%, transparent); background: transparent; color: var(--danger-red); font-size: 12px; font-weight: 600; cursor: pointer; }
+    #list-screen { display: flex; flex-direction: column; width: 100%; height: 100%; background-color: var(--bg-black); }
+    #notes-list { flex: 1; overflow-y: auto; padding: 10px 10px 92px; display: flex; flex-direction: column; gap: 8px; }
+    #notes-list.grid-view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; }
+    .note-item { padding: 12px 13px 9px; background: var(--surface, #202630); border: 1px solid var(--divider-color); border-radius: var(--radius, 12px); box-shadow: 0 2px 8px var(--shadow-dark, rgba(0,0,0,0.22)); cursor: pointer; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease; content-visibility: auto; contain-intrinsic-size: 74px; min-width: 0; }
+    .note-item:active { transform: scale(0.985); }
+    .note-item.selected { border-color: var(--fab-bg) !important; background: color-mix(in srgb, var(--fab-bg) 16%, var(--surface, #202630)); }
+    .note-item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; min-width: 0; }
+    .note-item-title { font-size: 15px; font-weight: 400; line-height: 1.35; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+    #notes-list.grid-view .note-item-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .note-item-title.is-empty { color: var(--text-secondary); }
+    .note-item-title code { font-family: ui-monospace, Consolas, monospace; background-color: color-mix(in srgb, var(--accent, #007aff) 18%, transparent); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+    .note-item-title .chk-done { text-decoration: line-through; opacity: 0.6; }
+    .note-item-icons { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-top: 2px; }
+    .note-item-star { width: 14px; height: 14px; color: var(--accent-amber); }
+    .note-item-pin { font-size: 12px; line-height: 1; }
+    .note-select-chk { width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--text-secondary); flex-shrink: 0; margin-top: 1px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #fff; }
+    .note-item.selected .note-select-chk { background: var(--fab-bg); border-color: var(--fab-bg); }
+    .note-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; flex-wrap: wrap; }
+    .note-folder-badge, .note-chk-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--text-secondary) 14%, transparent); color: var(--text-secondary); max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .note-chk-badge.all-done { color: #22c55e; background: color-mix(in srgb, #22c55e 16%, transparent); }
+    .note-item-date { font-size: 10.5px; color: var(--text-secondary); margin-left: auto; white-space: nowrap; }
+    .empty-state { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 240px; color: var(--text-secondary); text-align: center; padding: 20px; gap: 12px; }
+    .fab-add { position: fixed; right: 20px; bottom: 24px; width: 56px; height: 56px; border-radius: 50%; background-color: var(--fab-bg); color: var(--fab-icon); border: none; box-shadow: 0 6px 16px var(--shadow-dark, rgba(0, 0, 0, 0.45)); display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 25; transition: transform 0.15s ease, background-color 0.15s ease; padding: 0; }
+    @media (min-width: 960px) { .fab-add { position: absolute; } }
+    .fab-add:hover { background-color: var(--fab-active); }
+    .fab-add:active { transform: scale(0.93); }
+    .fab-add svg { width: 28px; height: 28px; }
+    #editor-screen { position: absolute; inset: 0; width: 100%; height: 100%; background-color: var(--bg-black); display: flex; flex-direction: column; z-index: 30; }
+    .save-badge { font-size: 11.5px; color: var(--text-secondary); margin-left: 4px; opacity: 0; transition: opacity 0.2s ease; white-space: nowrap; }
+    .save-badge.visible { opacity: 1; }
+    .editor-meta-bar { background: var(--surface, #202630); border-bottom: 1px solid var(--divider-color); padding: 6px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    .editor-folder-btn { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 70%; box-shadow: none; }
+    .editor-folder-btn span.ef-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .editor-stats { font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+    .dropdown-menu { position: absolute; right: 6px; top: 48px; width: 244px; background-color: var(--surface, #23253A); border: 1px solid var(--divider-color); border-radius: var(--radius, 12px); box-shadow: 0 10px 26px var(--shadow-dark, rgba(0,0,0,0.45)); padding: 6px 0; z-index: 50; }
+    .dropdown-item { width: 100%; padding: 12px 16px; border: none; background: transparent; box-shadow: none; border-radius: 0; color: var(--text-primary); font-size: 14px; text-align: left; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .dropdown-item:hover { background-color: color-mix(in srgb, var(--text-primary) 8%, transparent); }
+    .dropdown-item.danger { color: var(--danger-red); }
+    .dropdown-divider { height: 1px; background-color: var(--divider-color); margin: 4px 0; }
+    .bg-palette-bar { background-color: var(--surface-toolbar); padding: 9px 14px; border-bottom: 1px solid var(--divider-color); display: flex; align-items: center; justify-content: space-between; gap: 10px; z-index: 19; flex-shrink: 0; }
+    .bg-palette-label { font-size: 12px; color: var(--text-secondary); }
+    .bg-swatches { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bg-swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--divider-color); cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease; }
+    .bg-swatch.active { border-color: var(--fab-bg); transform: scale(1.15); }
+    .rich-toolbar { background-color: var(--surface-toolbar); border-bottom: 1px solid var(--divider-color); padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; z-index: 18; flex-shrink: 0; position: relative; }
+    .toolbar-row { display: flex; align-items: center; gap: 4px; overflow-x: auto; padding-bottom: 1px; scrollbar-width: none; }
+    .toolbar-row::-webkit-scrollbar { display: none; }
+    .fmt-btn { min-width: 34px; height: 34px; padding: 0 8px; border-radius: calc(var(--radius, 12px) * 0.65); border: 1px solid var(--divider-color); background-color: var(--input-bg); color: var(--text-primary); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; flex-shrink: 0; box-shadow: none; }
+    .fmt-btn.active { background-color: color-mix(in srgb, var(--fab-bg) 25%, transparent); border-color: var(--fab-bg); color: var(--fab-bg); }
+    .toolbar-sep { width: 1px; height: 22px; background-color: var(--divider-color); margin: 0 2px; flex-shrink: 0; }
+    .toolbar-select { height: 34px; background-color: var(--input-bg); color: var(--text-primary); border: 1px solid var(--divider-color); border-radius: calc(var(--radius, 12px) * 0.65); padding: 0 7px; font-size: 12.5px; font-family: inherit; outline: none; cursor: pointer; flex-shrink: 0; }
+    .color-trigger-btn { position: relative; padding-bottom: 4px; }
+    .color-bar-indicator { position: absolute; left: 6px; right: 6px; bottom: 4px; height: 3px; border-radius: 2px; }
+    .color-popover { background-color: var(--surface, #202630); border-top: 1px solid var(--divider-color); padding: 10px 10px 6px; display: flex; flex-direction: column; gap: 8px; }
+    .color-popover-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; }
+    .color-grid { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .color-pill-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--divider-color); cursor: pointer; padding: 0; }
+    .color-pill-dot.active { border-color: var(--fab-bg); transform: scale(1.14); }
+    .color-reset-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+    .custom-color-native { width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; background: transparent; cursor: pointer; }
+    #note-scroll-area { flex: 1; width: 100%; overflow-y: auto; background-color: var(--bg-black); transition: background-color 0.2s ease; position: relative; }
+    #note-rich-editor { width: 100%; min-height: 100%; padding: 14px 14px 110px 14px; font-size: 17px; line-height: 1.5; color: var(--text-primary); outline: none; word-wrap: break-word; overflow-wrap: break-word; user-select: text; -webkit-user-select: text; cursor: text; }
+    #note-rich-editor:empty::before { content: attr(data-placeholder); color: var(--text-secondary); pointer-events: none; display: block; }
+    #note-rich-editor ul, #note-rich-editor ol { padding-left: 24px; margin: 6px 0; }
+    #note-rich-editor li { margin: 2px 0; }
+    #note-rich-editor code, #note-rich-editor pre { font-family: ui-monospace, Consolas, monospace; background-color: color-mix(in srgb, var(--accent, #007aff) 15%, transparent); padding: 2px 6px; border-radius: 4px; font-size: 0.92em; }
+    #note-rich-editor .chk-item { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; }
+    #note-rich-editor .chk-box { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--fab-bg); cursor: pointer; flex-shrink: 0; }
+    #note-rich-editor .chk-text { flex: 1; min-width: 12px; display: inline-block; }
+    #note-rich-editor .chk-done { text-decoration: line-through; opacity: 0.6; }
+    #note-rich-editor a.note-link { color: #60a5fa; text-decoration: underline; cursor: pointer; word-break: break-all; }
+    .view-floating-pill { position: fixed; left: 16px; bottom: 20px; background-color: var(--surface, #262838); border: 1px solid var(--divider-color); border-radius: calc(var(--radius, 12px) * 1.4); padding: 6px; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px var(--shadow-dark, rgba(0,0,0,0.4)); z-index: 35; }
+    @media (min-width: 960px) { .view-floating-pill { position: absolute; } }
+    .pill-action-btn { width: 44px; height: 44px; padding: 0; border-radius: calc(var(--radius, 12px) * 1.05); border: none; background-color: var(--fab-bg); color: var(--fab-icon); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .pill-action-btn:active { transform: scale(0.92); }
+    .pill-action-btn svg { width: 20px; height: 20px; }
+    .drawer-overlay { position: fixed; inset: 0; z-index: 60; display: flex; }
+    .drawer-backdrop { position: fixed; inset: 0; background-color: rgba(0, 0, 0, 0.65); opacity: 0; transition: opacity 0.22s ease; }
+    .drawer-backdrop.open { opacity: 1; }
+    .drawer-panel { position: relative; width: 292px; max-width: 85vw; height: 100%; background-color: var(--surface, #12131F); display: flex; flex-direction: column; transform: translateX(-100%); transition: transform 0.24s cubic-bezier(0.2, 0, 0, 1); box-shadow: 4px 0 24px rgba(0, 0, 0, 0.5); z-index: 61; }
+    .drawer-panel.open { transform: translateX(0); }
+    .drawer-header { background-color: var(--surface-alt, var(--appbar-bg)); padding: 22px 18px 16px; display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--divider-color); }
+    .drawer-logo { width: 42px; height: 42px; border-radius: var(--radius, 12px); background-color: var(--fab-bg); color: var(--fab-icon); display: flex; align-items: center; justify-content: center; }
+    .drawer-nav { flex: 1; padding: 8px 0; overflow-y: auto; }
+    .drawer-item-row { display: flex; align-items: center; padding-right: 10px; }
+    .drawer-item { width: 100%; padding: 11px 18px; border: none; background: transparent; color: var(--text-primary); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 14px; cursor: pointer; text-align: left; flex: 1; min-width: 0; }
+    .drawer-item span.d-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .drawer-item:hover { background-color: color-mix(in srgb, var(--text-primary) 7%, transparent); }
+    .drawer-item.active { background-color: color-mix(in srgb, var(--fab-bg) 18%, transparent); color: var(--fab-bg); font-weight: 700; }
+    .drawer-item svg { width: 19px; height: 19px; flex-shrink: 0; }
+    .drawer-mini-btn { width: 28px; height: 28px; border: none; background: transparent; color: var(--text-secondary); border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
+    .drawer-section-head { padding: 10px 16px 4px 18px; display: flex; align-items: center; justify-content: space-between; }
+    .drawer-section-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-secondary); font-weight: 700; }
+    .theme-chips-row { display: flex; gap: 6px; padding: 6px 18px 10px; }
+    .theme-chip { flex: 1; padding: 6px 4px; border-radius: 8px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: center; }
+    .theme-chip.active { border-color: var(--fab-bg); color: var(--fab-bg); background: color-mix(in srgb, var(--fab-bg) 16%, transparent); }
+    .modal-overlay { position: fixed; inset: 0; background-color: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 80; }
+    .modal-card { background-color: var(--surface, #23253A); border: 1px solid var(--divider-color); border-radius: calc(var(--radius, 12px) * 1.3); max-width: 390px; width: 100%; padding: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 12px; }
+    .modal-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
+    .modal-text { font-size: 14px; color: var(--text-secondary); line-height: 1.45; }
+    .modal-field { width: 100%; padding: 10px 12px; border-radius: calc(var(--radius, 12px) * 0.8); border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-family: inherit; font-size: 14px; outline: none; user-select: text; }
+    .modal-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-primary); cursor: pointer; }
+    .modal-check input { width: 16px; height: 16px; accent-color: var(--fab-bg); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+    .modal-btn { padding: 9px 14px; border-radius: calc(var(--radius, 12px) * 0.75); border: 1px solid transparent; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+    .modal-btn-cancel { background: transparent; color: var(--text-secondary); border-color: var(--divider-color); }
+    .modal-btn-confirm { background-color: var(--fab-bg); color: var(--fab-icon); }
+    .modal-btn-danger { background-color: var(--danger-red); color: #ffffff; }
+    .folder-pick-list { display: flex; flex-direction: column; gap: 6px; max-height: 45dvh; overflow-y: auto; }
+    .folder-pick-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: calc(var(--radius, 12px) * 0.8); border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-size: 14px; font-weight: 600; cursor: pointer; text-align: left; }
+    .folder-pick-item.active { border-color: var(--fab-bg); color: var(--fab-bg); }
+    .toast { position: fixed; bottom: 86px; left: 50%; transform: translateX(-50%); background-color: var(--surface-alt, #2B2E4A); color: var(--text-primary); padding: 10px 18px; border-radius: 24px; font-size: 13px; border: 1px solid var(--divider-color); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 95; white-space: nowrap; max-width: 90vw; overflow: hidden; text-overflow: ellipsis; }
+    .toast.visible { opacity: 1; }
+  </style>
+</head>
+
+<body>
+  <div id="app-container">
+    <section id="list-screen">
+      <header class="appbar">
+        <div id="header-normal" class="appbar-left" style="width: 100%; justify-content: space-between;">
+          <div class="appbar-left">
+            <button id="btn-menu" class="icon-btn" aria-label="Меню">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <h1 id="app-title" class="appbar-title">Все заметки</h1>
+          </div>
+          <div class="appbar-right">
+            <button id="btn-sync-now" class="icon-btn" title="Синхронизировать" aria-label="Синхронизировать">
+              <svg fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span id="sync-dot" class="sync-dot hidden"></span>
+            </button>
+            <button id="btn-view-mode" class="icon-btn" title="Вид: Список / Плитка" aria-label="Переключить вид">
+              <svg id="icon-view-grid" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+              <svg id="icon-view-list" class="hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <button id="btn-sort-mode" class="icon-btn" title="Сортировка" aria-label="Сортировка">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 6h13M3 12h9M3 18h5m11-9v12m0 0l-3-3m3 3l3-3"/></svg>
+            </button>
+            <button id="btn-quick-new-folder" class="icon-btn" title="Создать папку" aria-label="Создать папку">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 11v6m-3-3h6M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+            </button>
+            <button id="btn-search-open" class="icon-btn" aria-label="Поиск">
+              <svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="header-search" class="search-bar-wrap hidden">
+          <button id="btn-search-close" class="icon-btn" aria-label="Закрыть поиск">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l7 7m-7-7l7-7"/></svg>
+          </button>
+          <input id="search-input" data-no-autosave class="search-input" type="text" placeholder="Поиск заметок..." autocomplete="off">
+          <button id="btn-search-clear" class="icon-btn hidden" aria-label="Очистить">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="header-selection" class="selection-bar-wrap hidden">
+          <div class="appbar-left">
+            <button id="btn-sel-close" class="icon-btn" aria-label="Отменить выделение">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <span id="selection-count" class="appbar-title" style="font-size:16px;">1</span>
+          </div>
+          <div class="appbar-right">
+            <button id="btn-sel-all" class="icon-btn" title="Выбрать все">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            </button>
+            <button id="btn-sel-pin" class="icon-btn" title="Закрепить / открепить">
+              <span style="font-size:15px;">📌</span>
+            </button>
+            <button id="btn-sel-fav" class="icon-btn" title="В избранное">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            </button>
+            <button id="btn-sel-move" class="icon-btn" title="Переместить в папку">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+            </button>
+            <button id="btn-sel-trash" class="icon-btn" title="Удалить" style="color: var(--danger-red);">
+              <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="folder-chips-bar" id="folder-chips-bar"></div>
+      <div id="trash-banner" class="trash-banner hidden">
+        <span>Удаляются навсегда через 30 дней</span>
+        <button id="btn-empty-trash" class="trash-empty-btn">Очистить</button>
+      </div>
+      <main id="notes-list"></main>
+
+      <button id="btn-add-note" class="fab-add" aria-label="Создать заметку">
+        <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14M5 12h14"/></svg>
+      </button>
+    </section>
+
+    <section id="editor-screen" class="hidden">
+      <header class="appbar">
+        <div class="appbar-left">
+          <button id="btn-back" class="icon-btn" aria-label="Назад">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 12H5m0 0l7 7m-7-7l7-7"/></svg>
+          </button>
+          <span id="save-status" class="save-badge">Сохранено</span>
+        </div>
+        <div class="appbar-right">
+          <button id="btn-done-edit" class="icon-btn hidden" aria-label="Готово" title="Завершить редактирование">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+          </button>
+          <button id="btn-toggle-toolbar" class="icon-btn hidden" aria-label="Форматирование" title="Показать / скрыть панель форматирования">
+            <span style="font-size:15px; font-weight:700; letter-spacing:-0.5px; line-height:1;">Aa</span>
+          </button>
+          <button id="btn-pin" class="icon-btn" aria-label="Закрепить" title="Закрепить наверху">
+            <span style="font-size:16px; line-height:1;">📌</span>
+          </button>
+          <button id="btn-favorite" class="icon-btn" aria-label="Избранное" title="В избранное">
+            <svg id="icon-star-outline" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            <svg id="icon-star-filled" class="hidden" style="color: #FFD54F;" fill="currentColor" viewBox="0 0 24 24"><path d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+          </button>
+          <button id="btn-bg-palette" class="icon-btn" aria-label="Цвет фона" title="Цвет фона заметки">
+            <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.49 2 2 6.49 2 12s4.49 10 10 10c1.38 0 2.5-1.12 2.5-2.5 0-.61-.23-1.2-.64-1.67-.08-.1-.13-.21-.13-.33 0-.28.22-.5.5-.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 8 6.5 8 8 8.67 8 9.5 7.33 11 6.5 11zm3-4C8.67 7 8 6.33 8 5.5S8.67 4 9.5 4s1.5.67 1.5 1.5S10.33 7 9.5 7zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 4 14.5 4s1.5.67 1.5 1.5S15.33 7 14.5 7zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 8 17.5 8s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg>
+          </button>
+          <button id="btn-more" class="icon-btn" aria-label="Дополнительно">
+            <svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>
+          </button>
+          <div id="more-dropdown" class="dropdown-menu hidden">
+            <button id="action-move-folder" class="dropdown-item">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+              <span>Переместить в папку...</span>
+            </button>
+            <button id="action-copy-to-folder" class="dropdown-item">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+              <span>Копировать в папку...</span>
+            </button>
+            <button id="action-export-txt" class="dropdown-item">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span>Сохранить в .txt</span>
+            </button>
+            <button id="action-copy" class="dropdown-item">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              <span>Копировать текст</span>
+            </button>
+            <button id="action-clear-format" class="dropdown-item">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M8 6h10M11 6l-3 12"/></svg>
+              <span>Очистить форматирование</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <button id="action-delete" class="dropdown-item danger">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              <span>В корзину</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div class="editor-meta-bar">
+        <button type="button" class="editor-folder-btn" id="btn-editor-folder" title="Изменить папку заметки">
+          <span class="chip-dot" id="editor-folder-dot" style="background: var(--text-secondary);"></span>
+          <span class="ef-name" id="editor-folder-name">Без папки</span>
+          <span style="opacity:0.7;">▾</span>
+        </button>
+        <span class="editor-stats" id="editor-stats">0 симв.</span>
+      </div>
+
+      <div id="bg-palette-bar" class="bg-palette-bar hidden">
+        <span class="bg-palette-label">Фон заметки:</span>
+        <div id="bg-swatches" class="bg-swatches"></div>
+      </div>
+
+      <div id="rich-toolbar" class="rich-toolbar hidden">
+        <div class="toolbar-row">
+          <button type="button" class="fmt-btn" data-cmd="undo" title="Отменить">↶</button>
+          <button type="button" class="fmt-btn" data-cmd="redo" title="Повторить">↷</button>
+          <div class="toolbar-sep"></div>
+          <button type="button" class="fmt-btn" data-cmd="bold" title="Жирный"><b>Ж</b></button>
+          <button type="button" class="fmt-btn" data-cmd="italic" title="Курсив"><i>К</i></button>
+          <button type="button" class="fmt-btn" data-cmd="underline" title="Подчёркнутый"><u>Ч</u></button>
+          <button type="button" class="fmt-btn" data-cmd="strikeThrough" title="Зачёркнутый"><s>З</s></button>
+          <div class="toolbar-sep"></div>
+          <button type="button" id="btn-fmt-checklist" class="fmt-btn" title="Добавить чек-лист">☑</button>
+          <button type="button" class="fmt-btn" data-cmd="insertUnorderedList" title="Маркированный список">•</button>
+          <button type="button" class="fmt-btn" data-cmd="insertOrderedList" title="Нумерованный список">1.</button>
+          <button type="button" id="btn-fmt-code" class="fmt-btn" title="Код">&lt;/&gt;</button>
+          <div class="toolbar-sep"></div>
+          <button type="button" class="fmt-btn" data-cmd="justifyLeft" title="По левому краю">⫷</button>
+          <button type="button" class="fmt-btn" data-cmd="justifyCenter" title="По центру">≡</button>
+          <button type="button" class="fmt-btn" data-cmd="justifyRight" title="По правому краю">⫸</button>
+        </div>
+
+        <div class="toolbar-row">
+          <select id="select-font-family" data-no-autosave class="toolbar-select" title="Шрифт">
+            <option value="inherit">Шрифт: По теме</option>
+            <option value="'Segoe UI', system-ui, Arial, sans-serif">Без засечек</option>
+            <option value="Georgia, 'Times New Roman', serif">С засечками</option>
+            <option value="ui-monospace, Consolas, monospace">Моноширинный</option>
+            <option value="'Trebuchet MS', Verdana, sans-serif">Округлый</option>
+          </select>
+          <button type="button" id="btn-font-dec" class="fmt-btn" title="Уменьшить размер">A-</button>
+          <select id="select-font-size" data-no-autosave class="toolbar-select" title="Размер шрифта">
+            <option value="12">12 px</option><option value="14">14 px</option><option value="16">16 px</option>
+            <option value="17" selected>17 px</option><option value="20">20 px</option><option value="24">24 px</option>
+            <option value="28">28 px</option><option value="34">34 px</option><option value="42">42 px</option>
+          </select>
+          <button type="button" id="btn-font-inc" class="fmt-btn" title="Увеличить размер">A+</button>
+          <div class="toolbar-sep"></div>
+          <button type="button" id="btn-open-fg-palette" class="fmt-btn color-trigger-btn" title="Цвет текста">
+            <span>A</span><span class="color-bar-indicator" id="fg-indicator" style="background: var(--text-primary);"></span>
+          </button>
+          <button type="button" id="btn-open-bg-palette" class="fmt-btn color-trigger-btn" title="Цвет выделения">
+            <span>🖍</span><span class="color-bar-indicator" id="hl-indicator" style="background: transparent;"></span>
+          </button>
+          <button type="button" id="btn-fmt-clear" class="fmt-btn" title="Сбросить стиль выделения">Tx</button>
+        </div>
+
+        <div id="color-popover" class="color-popover hidden">
+          <div class="color-popover-head">
+            <span id="color-popover-title">ЦВЕТ ТЕКСТА</span>
+            <button type="button" class="color-reset-chip" id="btn-color-popover-close">Готово</button>
+          </div>
+          <div class="color-grid" id="color-popover-grid"></div>
+        </div>
+      </div>
+
+      <div id="note-scroll-area">
+        <div id="note-rich-editor" data-no-autosave contenteditable="false" data-placeholder="Введите текст заметки..."></div>
+      </div>
+
+      <div id="view-floating-pill" class="view-floating-pill">
+        <button id="btn-pill-share" class="pill-action-btn" title="Поделиться / Скопировать" aria-label="Поделиться">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path stroke-linecap="round" d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+        </button>
+        <button id="btn-pill-edit" class="pill-action-btn" title="Редактировать" aria-label="Редактировать">
+          <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+        </button>
+      </div>
+    </section>
+    
+    <div id="drawer-overlay" class="drawer-overlay hidden">
+      <div id="drawer-backdrop" class="drawer-backdrop"></div>
+      <aside id="drawer-panel" class="drawer-panel">
+        <div class="drawer-header">
+          <div class="drawer-logo">
+            <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </div>
+          <div>
+            <div style="font-size: 18px; font-weight: 700;">blNotes</div>
+            <div id="drawer-count" style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">0 заметок</div>
+          </div>
+        </div>
+
+        <nav class="drawer-nav">
+          <button class="drawer-item active" data-filter="all">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span class="d-label">Все заметки</span>
+          </button>
+          <button class="drawer-item" data-filter="unfiled">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+            <span class="d-label">Без папки</span>
+          </button>
+          <button class="drawer-item" data-filter="favorites">
+            <svg style="color: #FFD54F;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            <span class="d-label">Избранное</span>
+          </button>
+          <button class="drawer-item" data-filter="trash">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            <span class="d-label">Корзина</span>
+            <span id="drawer-trash-count" style="font-size:12px; opacity:0.65;">0</span>
+          </button>
+
+          <div class="dropdown-divider" style="margin: 8px 0;"></div>
+          <div class="drawer-section-head">
+            <span class="drawer-section-label">Папки</span>
+            <button type="button" class="drawer-mini-btn" id="btn-drawer-add-folder" title="Создать папку">＋</button>
+          </div>
+          <div id="drawer-folders-list"></div>
+
+          <div class="dropdown-divider" style="margin: 8px 0;"></div>
+          <div class="drawer-section-label" style="padding: 6px 18px 2px;">Тема</div>
+          <div class="theme-chips-row" id="theme-chips-row">
+            <button type="button" class="theme-chip active" data-theme="dark">Тёмная</button>
+            <button type="button" class="theme-chip" data-theme="amoled">AMOLED</button>
+            <button type="button" class="theme-chip" data-theme="light">Светлая</button>
+          </div>
+
+          <div class="dropdown-divider" style="margin: 4px 0;"></div>
+          <div class="drawer-section-label" style="padding: 6px 18px 4px;">Синхронизация</div>
+          <button id="btn-drawer-sync" class="drawer-item">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span class="d-label">Синхронизировать</span>
+          </button>
+          <button id="btn-drawer-sync-settings" class="drawer-item">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+            <span class="d-label">Настройки сервера</span>
+          </button>
+          <div id="drawer-sync-status" style="padding: 2px 18px 8px; font-size: 11px; color: var(--text-secondary);">Не настроена</div>
+
+          <div class="dropdown-divider" style="margin: 4px 0;"></div>
+          <div class="drawer-section-label" style="padding: 6px 18px 4px;">Резервное копирование</div>
+          <button id="btn-export-json" class="drawer-item">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            <span class="d-label">Экспорт в JSON</span>
+          </button>
+          <button id="btn-open-import" class="drawer-item">
+            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span class="d-label">Импорт (.json / .txt)</span>
+          </button>
+          <input id="input-import-json" data-no-autosave type="file" accept=".json,.txt,application/json,text/plain" class="hidden">
+        </nav>
+      </aside>
+    </div>
+
+    <div id="folder-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div id="folder-modal-title" class="modal-title">Новая папка</div>
+        <input id="inp-folder-name" data-no-autosave class="modal-field" type="text" placeholder="Название папки (напр. Работа)" />
+        <div>
+          <div style="font-size:11px; color:var(--text-secondary); margin-bottom:6px; font-weight:700;">ЦВЕТ ПАПКИ:</div>
+          <div class="color-grid" id="folder-colors-grid"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-delete-folder" class="modal-btn modal-btn-danger hidden" style="margin-right:auto;">Удалить</button>
+          <button id="btn-cancel-folder" class="modal-btn modal-btn-cancel">Отмена</button>
+          <button id="btn-save-folder" class="modal-btn modal-btn-confirm">Сохранить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="move-folder-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div id="move-folder-modal-title" class="modal-title">Выбрать папку для заметки</div>
+        <div class="folder-pick-list" id="move-folder-list"></div>
+        <div class="modal-actions">
+          <button id="btn-move-new-folder" class="modal-btn modal-btn-cancel" style="margin-right:auto; color:var(--fab-bg);">+ Новая папка</button>
+          <button id="btn-close-move-folder" class="modal-btn modal-btn-cancel">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="trash-note-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title">Заметка в корзине</div>
+        <div id="trash-note-preview" class="modal-text" style="max-height:140px; overflow-y:auto; white-space:pre-wrap;"></div>
+        <div class="modal-actions">
+          <button id="btn-trash-purge" class="modal-btn modal-btn-danger" style="margin-right:auto;">Удалить</button>
+          <button id="btn-trash-cancel" class="modal-btn modal-btn-cancel">Закрыть</button>
+          <button id="btn-trash-restore" class="modal-btn modal-btn-confirm">Восстановить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="import-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title">Импорт заметок (.json / .txt)</div>
+        <button id="btn-import-choose-file" class="modal-btn modal-btn-cancel" style="width:100%;">📁 Выбрать файл .json или .txt</button>
+        <textarea id="import-json-text" data-no-autosave class="modal-field" style="height:110px; resize:vertical; font-family:monospace; font-size:12px;" placeholder='Вставьте JSON или выберите файл .txt...'></textarea>
+        <div class="modal-actions">
+          <button id="btn-cancel-import" class="modal-btn modal-btn-cancel">Отмена</button>
+          <button id="btn-apply-import" class="modal-btn modal-btn-confirm">Загрузить</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="sync-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title">Настройки синхронизации</div>
+        <div style="font-size:12px; color:var(--text-secondary);">Укажите адрес сервера и общий ключ (одинаковый на всех ваших устройствах).</div>
+        <input id="inp-sync-url" data-no-autosave class="modal-field" type="url" placeholder="https://blik.lol/notes_sync.php" />
+        <input id="inp-sync-key" data-no-autosave class="modal-field" type="text" placeholder="Ключ комнаты (минимум 4 символа)" />
+        <label class="modal-check">
+          <input id="chk-sync-auto" data-no-autosave type="checkbox" />
+          <span>Авто-синхронизация (старт, сеть, фон)</span>
+        </label>
+        <div class="modal-actions">
+          <button id="btn-cancel-sync" class="modal-btn modal-btn-cancel">Отмена</button>
+          <button id="btn-save-sync" class="modal-btn modal-btn-confirm">Сохранить и синхр.</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="confirm-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div id="modal-title" class="modal-title">Подтверждение</div>
+        <div id="modal-text" class="modal-text">Вы уверены?</div>
+        <div class="modal-actions">
+          <button id="modal-cancel" class="modal-btn modal-btn-cancel">Отмена</button>
+          <button id="modal-confirm" class="modal-btn modal-btn-confirm">ОК</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast">Сообщение</div>
+  </div>
+  <script src="cordova.js"></script>
+  
+  <script>
+    (function() {
+      'use strict';
+
+      const STORAGE_KEY = 'android_dark_notepad_richtext_v3';
+      const FOLDERS_STORAGE_KEY = 'android_dark_notepad_folders_v1';
+      const DEL_NOTES_KEY = 'android_dark_notepad_del_notes_v1';
+      const DEL_FOLDERS_KEY = 'android_dark_notepad_del_folders_v1';
+      const SYNC_CFG_KEY = 'android_dark_notepad_sync_cfg_v1';
+      const UI_PREFS_KEY = 'blnotes_ui_prefs_v1';
+      const IDB_NAME = 'blnotes_idb_v1';
+      const IDB_STORE = 'kv';
+      const TRASH_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+      const NOTE_BACKGROUNDS = [
+        { id: 'theme', name: 'По теме меню', hex: 'theme' },
+        { id: 'black', name: 'Чёрный', hex: '#000000' },
+        { id: 'navy', name: 'Тёмно-синий', hex: '#0D1426' },
+        { id: 'green', name: 'Тёмно-зелёный', hex: '#0B1F17' },
+        { id: 'maroon', name: 'Тёмно-бордовый', hex: '#240E14' },
+        { id: 'purple', name: 'Тёмно-фиолетовый', hex: '#1A1026' }
+      ];
+      const TEXT_COLORS = ['#FFFFFF','#E2E8F0','#94A3B8','#FFD54F','#FFB74D','#FF7043','#EF5350','#EC407A','#BA68C8','#7E57C2','#42A5F5','#29B6F6','#26A69A','#66BB6A'];
+      const HIGHLIGHT_COLORS = ['rgba(255,213,79,0.35)','rgba(79,195,247,0.35)','rgba(129,199,132,0.35)','rgba(229,115,115,0.35)','rgba(186,104,200,0.35)','rgba(255,183,77,0.35)','#FFD54F','#4FC3F7','#81C784','#E57373'];
+      const FOLDER_COLORS = ['#007AFF','#22C55E','#F59E0B','#EF4444','#A855F7','#06B6D4','#EC4899','#F97316','#84CC16','#64748B'];
+      const FONT_SIZES = [12, 14, 16, 17, 20, 24, 28, 34, 42];
+
+      let notes = [];
+      let folders = [];
+      let deletedNotes = {};
+      let deletedFolders = {};
+      let syncCfg = { url: 'https://blik.lol/notes_sync.php', key: '', autoSync: false, lastSyncAt: 0, hasUnsynced: false };
+      let uiPrefs = { viewMode: 'list', sortBy: 'updated', theme: 'dark' };
+
+      let idbHandle = null;
+      const previewCache = new Map();
+
+      let activeNoteId = null;
+      let trashedModalNoteId = null;
+      let isEditing = false;
+      let isToolbarExpanded = false;
+      let currentFilter = 'all';
+      let searchQuery = '';
+      let searchDebounce = null;
+      let saveDebounce = null;
+      let autoSyncTimer = null;
+      let savedRange = null;
+      let activeColorMode = null;
+      let editingFolderId = null;
+      let selectedFolderColor = FOLDER_COLORS[0];
+      let folderPickerMode = 'move';
+      let pendingImportTxt = false;
+      let isSyncRunning = false;
+      let selectionMode = false;
+      const selectedIds = new Set();
+      let lastBackExitTs = 0;
+
+      const $ = (id) => document.getElementById(id);
+      const listScreen = $('list-screen'), editorScreen = $('editor-screen');
+      const notesListEl = $('notes-list'), folderChipsBar = $('folder-chips-bar'), trashBanner = $('trash-banner');
+      const headerNormal = $('header-normal'), headerSearch = $('header-search'), headerSelection = $('header-selection');
+      const appTitle = $('app-title'), btnMenu = $('btn-menu'), btnSyncNow = $('btn-sync-now'), syncDot = $('sync-dot');
+      const btnViewMode = $('btn-view-mode'), iconViewGrid = $('icon-view-grid'), iconViewList = $('icon-view-list');
+      const btnSortMode = $('btn-sort-mode'), btnSearchOpen = $('btn-search-open'), btnSearchClose = $('btn-search-close');
+      const btnSearchClear = $('btn-search-clear'), searchInput = $('search-input');
+      const btnAddNote = $('btn-add-note'), btnBack = $('btn-back'), saveStatus = $('save-status');
+      const btnDoneEdit = $('btn-done-edit'), btnToggleToolbar = $('btn-toggle-toolbar'), btnPin = $('btn-pin'), btnFavorite = $('btn-favorite');
+      const iconStarOutline = $('icon-star-outline'), iconStarFilled = $('icon-star-filled');
+      const btnBgPalette = $('btn-bg-palette'), bgPaletteBar = $('bg-palette-bar'), bgSwatches = $('bg-swatches');
+      const btnMore = $('btn-more'), moreDropdown = $('more-dropdown');
+      const actionMoveFolder = $('action-move-folder'), actionCopyToFolder = $('action-copy-to-folder');
+      const actionExportTxt = $('action-export-txt'), actionCopy = $('action-copy');
+      const actionClearFormat = $('action-clear-format'), actionDelete = $('action-delete');
+      const noteScrollArea = $('note-scroll-area'), noteRichEditor = $('note-rich-editor');
+      const viewFloatingPill = $('view-floating-pill'), btnPillShare = $('btn-pill-share'), btnPillEdit = $('btn-pill-edit');
+      const richToolbar = $('rich-toolbar'), selectFontFamily = $('select-font-family'), selectFontSize = $('select-font-size');
+      const btnFontDec = $('btn-font-dec'), btnFontInc = $('btn-font-inc');
+      const btnFmtCode = $('btn-fmt-code'), btnFmtChecklist = $('btn-fmt-checklist'), btnFmtClear = $('btn-fmt-clear');
+      const colorPopover = $('color-popover'), colorPopoverTitle = $('color-popover-title'), colorPopoverGrid = $('color-popover-grid');
+      const drawerOverlay = $('drawer-overlay'), drawerBackdrop = $('drawer-backdrop'), drawerPanel = $('drawer-panel');
+      const drawerCount = $('drawer-count'), drawerTrashCount = $('drawer-trash-count'), drawerFoldersList = $('drawer-folders-list');
+      const confirmModal = $('confirm-modal'), modalTitle = $('modal-title'), modalText = $('modal-text');
+      const modalCancel = $('modal-cancel'), modalConfirm = $('modal-confirm'), toastEl = $('toast');
+
+      const MONTHS_RU = ['янв.','февр.','мар.','апр.','мая','июн.','июл.','авг.','сент.','окт.','нояб.','дек.'];
+      function formatDate(ts) {
+        const d = new Date(ts);
+        return `${d.getDate()} ${MONTHS_RU[d.getMonth()]} ${d.getFullYear()} г. ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      }
+      function escapeHtml(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
+
+      function htmlToPlainText(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = (html || '').replace(/<\/div>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<\/li>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
+        return (tmp.textContent || tmp.innerText || '').trim();
+      }
+
+      function htmlToTxtExport(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html || '';
+        tmp.querySelectorAll('.chk-item').forEach(item => {
+          const chk = item.querySelector('.chk-box');
+          const prefix = (chk && (chk.checked || chk.hasAttribute('checked'))) ? '[x] ' : '[ ] ';
+          if (chk) chk.replaceWith(document.createTextNode(prefix));
+        });
+        const normalized = tmp.innerHTML
+          .replace(/<\/div>/gi, '\n')
+          .replace(/<\/p>/gi, '\n')
+          .replace(/<\/li>/gi, '\n')
+          .replace(/<br\s*\/?>/gi, '\n');
+        const box = document.createElement('div');
+        box.innerHTML = normalized;
+        return (box.textContent || box.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+      }
+
+      function getFirstLinePreview(html) {
+        const lines = htmlToPlainText(html).split('\n').map(l => l.trim()).filter(Boolean);
+        return lines.length > 0 ? lines[0] : 'Пустая заметка';
+      }
+
+      function buildSanitizedInlineClone(node) {
+        const tag = node.tagName ? node.tagName.toUpperCase() : '';
+        let clone;
+        if (tag === 'FONT') {
+          clone = document.createElement('span');
+          if (node.getAttribute('color')) clone.style.color = node.getAttribute('color');
+          if (node.getAttribute('face')) clone.style.fontFamily = node.getAttribute('face');
+        } else if (['B','STRONG','I','EM','U','S','STRIKE','DEL','CODE','MARK','SUB','SUP','SPAN'].includes(tag)) {
+          clone = document.createElement(tag.toLowerCase());
+        } else {
+          clone = document.createElement('span');
+        }
+        if (node.style) {
+          if (node.style.color) clone.style.color = node.style.color;
+          if (node.style.backgroundColor) clone.style.backgroundColor = node.style.backgroundColor;
+          if (node.style.fontWeight) clone.style.fontWeight = node.style.fontWeight;
+          if (node.style.fontStyle) clone.style.fontStyle = node.style.fontStyle;
+          if (node.style.textDecoration) clone.style.textDecoration = node.style.textDecoration;
+          if (node.style.textDecorationLine) clone.style.textDecorationLine = node.style.textDecorationLine;
+          if (node.style.fontFamily) clone.style.fontFamily = node.style.fontFamily;
+          if (node.style.fontSize) {
+            const px = parseFloat(node.style.fontSize);
+            if (!isNaN(px)) clone.style.fontSize = Math.max(11, Math.min(20, Math.round(px * 0.88))) + 'px';
+          }
+        }
+        if (/^H[1-6]$/.test(tag)) clone.style.fontWeight = '700';
+        if (node.classList && node.classList.contains('chk-done')) clone.classList.add('chk-done');
+        return clone;
+      }
+
+      function getCachedNoteMeta(note) {
+        const key = note.id + '|' + note.updatedAt;
+        const cached = previewCache.get(key);
+        if (cached) return cached;
+
+        const tmp = document.createElement('div');
+        tmp.innerHTML = note.html || '';
+
+        const chks = tmp.querySelectorAll('.chk-box');
+        let chkDone = 0;
+        chks.forEach(c => { if (c.checked || c.hasAttribute('checked')) chkDone++; });
+
+        const BLOCK_TAGS = new Set(['DIV','P','LI','H1','H2','H3','H4','H5','H6','PRE','BLOCKQUOTE','TR']);
+        const CONTAINER_TAGS = new Set(['UL','OL','TABLE','TBODY','THEAD','SECTION','ARTICLE']);
+        const SKIP_TAGS = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','NOSCRIPT','SVG']);
+
+        let lineFrag = document.createDocumentFragment();
+        let hasContent = false;
+        let done = false;
+        let textAlign = null;
+
+        function walk(node, targetParent) {
+          if (done) return;
+          if (node.nodeType === Node.TEXT_NODE) {
+            const raw = node.textContent || '';
+            const nlIdx = raw.indexOf('\n');
+            const chunk = nlIdx !== -1 ? raw.slice(0, nlIdx) : raw;
+            if (chunk.trim().length > 0) { hasContent = true; targetParent.appendChild(document.createTextNode(chunk)); }
+            else if (hasContent && chunk.length > 0) targetParent.appendChild(document.createTextNode(chunk));
+            if (nlIdx !== -1 && hasContent) done = true;
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = node.tagName.toUpperCase();
+          if (SKIP_TAGS.has(tag)) return;
+          if (tag === 'BR') { if (hasContent) done = true; else lineFrag = document.createDocumentFragment(); return; }
+          if (tag === 'INPUT') {
+            if (node.classList && node.classList.contains('chk-box')) {
+              targetParent.appendChild(document.createTextNode((node.checked || node.hasAttribute('checked')) ? '☑ ' : '☐ '));
+              hasContent = true;
+            }
+            return;
+          }
+          if (CONTAINER_TAGS.has(tag)) {
+            if (hasContent) { done = true; return; }
+            for (const ch of Array.from(node.childNodes)) { walk(ch, lineFrag); if (done) break; }
+            return;
+          }
+          if (BLOCK_TAGS.has(tag)) {
+            if (hasContent) { done = true; return; }
+            lineFrag = document.createDocumentFragment();
+            textAlign = (node.style && node.style.textAlign) ? node.style.textAlign : null;
+            const wrap = buildSanitizedInlineClone(node);
+            if (tag === 'LI') wrap.appendChild(document.createTextNode('• '));
+            for (const ch of Array.from(node.childNodes)) { walk(ch, wrap); if (done) break; }
+            if (hasContent && wrap.childNodes.length > 0) { lineFrag.appendChild(wrap); done = true; }
+            else { lineFrag = document.createDocumentFragment(); hasContent = false; textAlign = null; }
+            return;
+          }
+          const wrap = buildSanitizedInlineClone(node);
+          for (const ch of Array.from(node.childNodes)) { walk(ch, wrap); if (done) break; }
+          if (wrap.childNodes.length > 0) targetParent.appendChild(wrap);
+        }
+
+        for (const ch of Array.from(tmp.childNodes)) { walk(ch, lineFrag); if (done) break; }
+        const holder = document.createElement('div');
+        holder.appendChild(lineFrag);
+        const plainLower = (tmp.textContent || tmp.innerText || '').toLowerCase();
+        const firstLineText = (holder.textContent || '').trim().toLowerCase();
+
+        const meta = {
+          previewHtml: holder.innerHTML,
+          isEmpty: !hasContent,
+          textAlign,
+          plainLower,
+          firstLineText,
+          chkTotal: chks.length,
+          chkDone
+        };
+        if (previewCache.size > 1200) previewCache.clear();
+        previewCache.set(key, meta);
+        return meta;
+      }
+      
+      function normalizeNotes(arr) {
+        return (arr || []).map((n, i) => ({
+          id: n.id || ('note_' + Date.now() + '_' + i),
+          html: typeof n.html === 'string' ? n.html : '',
+          updatedAt: typeof n.updatedAt === 'number' ? n.updatedAt : Date.now(),
+          favorite: !!n.favorite, pinned: !!n.pinned,
+          trashedAt: typeof n.trashedAt === 'number' ? n.trashedAt : null,
+          bg: n.bg || 'theme', folderId: n.folderId || null,
+          baseFontSize: n.baseFontSize || 17, baseFontFamily: n.baseFontFamily || 'inherit'
+        }));
+      }
+      function normalizeFolders(arr) {
+        return (arr || []).map((f, i) => ({
+          id: f.id || ('fld_' + Date.now() + '_' + i),
+          name: String(f.name || 'Папка'), color: f.color || '#007AFF',
+          updatedAt: typeof f.updatedAt === 'number' ? f.updatedAt : 1
+        }));
+      }
+
+      function openIDB() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) return resolve(null);
+          try {
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (e) { resolve(null); }
+        });
+      }
+      function idbGet(key) {
+        return new Promise((resolve) => {
+          if (!idbHandle) return resolve(undefined);
+          try {
+            const tx = idbHandle.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(key);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(undefined);
+          } catch (e) { resolve(undefined); }
+        });
+      }
+      function idbSetBatch(entries) {
+        if (!idbHandle) return;
+        try {
+          const tx = idbHandle.transaction(IDB_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_STORE);
+          for (const [k, v] of entries) store.put(v, k);
+        } catch (e) {}
+      }
+
+      function purgeExpiredTrash() {
+        const now = Date.now();
+        let changed = false;
+        notes = notes.filter(n => {
+          if (n.trashedAt && (now - n.trashedAt > TRASH_TTL_MS)) { deletedNotes[n.id] = now; changed = true; return false; }
+          return true;
+        });
+        return changed;
+      }
+
+      async function loadData() {
+        try {
+          const rp = localStorage.getItem(UI_PREFS_KEY); if (rp) uiPrefs = Object.assign(uiPrefs, JSON.parse(rp) || {});
+          const rs = localStorage.getItem(SYNC_CFG_KEY); if (rs) syncCfg = Object.assign(syncCfg, JSON.parse(rs) || {});
+        } catch (e) {}
+        applyUiPrefs();
+
+        idbHandle = await openIDB();
+        if (idbHandle) {
+          const [inotes, ifolders, idn, idf] = await Promise.all([
+            idbGet('notes'), idbGet('folders'), idbGet('deletedNotes'), idbGet('deletedFolders')
+          ]);
+          if (Array.isArray(inotes)) notes = inotes;
+          if (Array.isArray(ifolders)) folders = ifolders;
+          if (idn && typeof idn === 'object') deletedNotes = idn;
+          if (idf && typeof idf === 'object') deletedFolders = idf;
+        }
+
+        let migrated = false;
+        try {
+          if (notes.length === 0 && window.BlockState) {
+            const bn = window.BlockState.get('notes', null), bf = window.BlockState.get('folders', null);
+            const bdn = window.BlockState.get('deletedNotes', null), bdf = window.BlockState.get('deletedFolders', null);
+            if (Array.isArray(bn)) { notes = bn; migrated = true; }
+            if (Array.isArray(bf)) { folders = bf; migrated = true; }
+            if (bdn && typeof bdn === 'object') deletedNotes = bdn;
+            if (bdf && typeof bdf === 'object') deletedFolders = bdf;
+          }
+          if (notes.length === 0) { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { const p = JSON.parse(raw); if (Array.isArray(p) && p.length) { notes = p; migrated = true; } } }
+          if (folders.length === 0) { const rf = localStorage.getItem(FOLDERS_STORAGE_KEY); if (rf) { const pf = JSON.parse(rf); if (Array.isArray(pf) && pf.length) { folders = pf; migrated = true; } } }
+          if (Object.keys(deletedNotes).length === 0) { const dn = localStorage.getItem(DEL_NOTES_KEY); if (dn) deletedNotes = JSON.parse(dn) || {}; }
+          if (Object.keys(deletedFolders).length === 0) { const df = localStorage.getItem(DEL_FOLDERS_KEY); if (df) deletedFolders = JSON.parse(df) || {}; }
+        } catch (e) {}
+
+        notes = normalizeNotes(notes); folders = normalizeFolders(folders);
+        if (purgeExpiredTrash() || migrated) saveData(false);
+        updateDrawerSyncStatus();
+      }
+
+      function saveData(markDirty = true) {
+        if (markDirty) { syncCfg.hasUnsynced = true; saveSyncCfg(); scheduleAutoSync(); }
+        try {
+          if (idbHandle) {
+            idbSetBatch([['notes', notes], ['folders', folders], ['deletedNotes', deletedNotes], ['deletedFolders', deletedFolders]]);
+          } else {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+            localStorage.setItem(FOLDERS_STORAGE_KEY, JSON.stringify(folders));
+            localStorage.setItem(DEL_NOTES_KEY, JSON.stringify(deletedNotes));
+            localStorage.setItem(DEL_FOLDERS_KEY, JSON.stringify(deletedFolders));
+          }
+          if (window.BlockState) {
+            window.BlockState.set('notes', notes); window.BlockState.set('folders', folders);
+            window.BlockState.set('deletedNotes', deletedNotes); window.BlockState.set('deletedFolders', deletedFolders);
+          }
+          updateDrawerCounter();
+        } catch (e) {}
+      }
+
+      function saveSyncCfg() { try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); } catch (e) {} updateDrawerSyncStatus(); }
+      function saveUiPrefs() { try { localStorage.setItem(UI_PREFS_KEY, JSON.stringify(uiPrefs)); } catch (e) {} applyUiPrefs(); }
+      function applyUiPrefs() {
+        document.documentElement.setAttribute('data-theme', uiPrefs.theme || 'dark');
+        notesListEl.classList.toggle('grid-view', uiPrefs.viewMode === 'grid');
+        iconViewGrid.classList.toggle('hidden', uiPrefs.viewMode === 'grid');
+        iconViewList.classList.toggle('hidden', uiPrefs.viewMode !== 'grid');
+        document.querySelectorAll('.theme-chip').forEach(ch => ch.classList.toggle('active', ch.dataset.theme === (uiPrefs.theme || 'dark')));
+      }
+      function updateDrawerSyncStatus() {
+        const el = $('drawer-sync-status');
+        if (syncDot) syncDot.classList.toggle('hidden', !(syncCfg.key && syncCfg.hasUnsynced));
+        if (!el) return;
+        if (!syncCfg.key) el.textContent = 'Не настроена (нажми на настройки)';
+        else if (syncCfg.hasUnsynced) el.textContent = 'Есть несинхр. изменения';
+        else if (syncCfg.lastSyncAt) el.textContent = 'Синхр.: ' + formatDate(syncCfg.lastSyncAt);
+        else el.textContent = 'Ключ задан • ждёт синхронизации';
+      }
+
+      let toastTimer = null;
+      function showToast(msg) { toastEl.textContent = msg; toastEl.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2300); }
+      function showConfirm(title, text, onConfirm, isDanger = false) {
+        modalTitle.textContent = title; modalText.textContent = text;
+        modalConfirm.className = isDanger ? 'modal-btn modal-btn-danger' : 'modal-btn modal-btn-confirm';
+        confirmModal.classList.remove('hidden');
+        const cleanup = () => { confirmModal.classList.add('hidden'); modalCancel.onclick = null; modalConfirm.onclick = null; };
+        modalCancel.onclick = cleanup;
+        modalConfirm.onclick = () => { cleanup(); if (typeof onConfirm === 'function') onConfirm(); };
+      }
+      function copyTextFallback(text) {
+        const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('Текст скопирован'); } catch (e) { showToast('Не удалось скопировать'); }
+        document.body.removeChild(ta);
+      }
+      function downloadTextFile(filename, content, mime) {
+        if (window.AndroidExporter && typeof window.AndroidExporter.saveToDownloads === 'function') {
+          try {
+            const res = window.AndroidExporter.saveToDownloads(filename, content);
+            if (typeof res === 'string' && res.startsWith('OK:')) { showToast('Сохранено в Загрузки: ' + res.slice(3)); return; }
+            if (res === 'PICKER') return;
+          } catch (e) {}
+        }
+        const blob = new Blob([content], { type: mime }), url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Сохранено: ' + filename);
+      }
+      window.__onAndroidSaveDone = function(ok, msg) { showToast(ok ? ('Сохранено: ' + msg) : ('Ошибка: ' + msg)); };
+      function getFolderById(folderId) { return folderId ? (folders.find(f => f.id === folderId) || null) : null; }
+
+      function openSyncModal() {
+        $('inp-sync-url').value = syncCfg.url || 'https://blik.lol/notes_sync.php';
+        $('inp-sync-key').value = syncCfg.key || ''; $('chk-sync-auto').checked = !!syncCfg.autoSync;
+        $('sync-modal').classList.remove('hidden');
+      }
+      function scheduleAutoSync() {
+        clearTimeout(autoSyncTimer);
+        if (!syncCfg.autoSync || !syncCfg.key || syncCfg.key.length < 4 || !navigator.onLine) return;
+        autoSyncTimer = setTimeout(() => { if (!isEditing && !isSyncRunning && syncCfg.hasUnsynced) syncWithServer(true); }, 4500);
+      }
+      async function syncWithServer(silent = false) {
+        if (isSyncRunning) return;
+        if (!syncCfg.url || !syncCfg.key || syncCfg.key.trim().length < 4) { if (!silent) openSyncModal(); return; }
+        if (activeNoteId) {
+          const curNote = notes.find(n => n.id === activeNoteId), cleanHtml = getCleanEditorHtml();
+          if (curNote && curNote.html !== cleanHtml) { curNote.html = cleanHtml; curNote.updatedAt = Date.now(); }
+        }
+        isSyncRunning = true; btnSyncNow.classList.add('syncing');
+        const localMap = new Map(notes.map(n => [n.id, n]));
+        try {
+          const res = await fetch(syncCfg.url.trim(), {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sync_key: syncCfg.key.trim(), notes, folders, deleted_notes: deletedNotes, deleted_folders: deletedFolders })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || ('Ошибка HTTP ' + res.status));
+          notes = normalizeNotes((data.notes || []).map(sn => {
+            const loc = localMap.get(sn.id);
+            if (!loc) return sn;
+            return { ...sn, pinned: typeof sn.pinned === 'boolean' ? sn.pinned : !!loc.pinned, trashedAt: typeof sn.trashedAt !== 'undefined' ? sn.trashedAt : loc.trashedAt };
+          }));
+          folders = normalizeFolders(data.folders || []);
+          deletedNotes = (data.deleted_notes && typeof data.deleted_notes === 'object') ? data.deleted_notes : {};
+          deletedFolders = (data.deleted_folders && typeof data.deleted_folders === 'object') ? data.deleted_folders : {};
+          previewCache.clear();
+          if (activeNoteId && !isEditing) {
+            const active = notes.find(n => n.id === activeNoteId);
+            if (!active || active.trashedAt) { activeNoteId = null; editorScreen.classList.add('hidden'); }
+            else {
+              noteRichEditor.innerHTML = active.html || ''; applyNoteBackground(active.bg || 'theme');
+              updatePinIcon(active.pinned); updateStarIcon(active.favorite); updateEditorFolderMeta(active);
+              updateEditorStats(); bindChecklistListeners(); linkifyViewMode();
+            }
+          }
+          syncCfg.lastSyncAt = Date.now(); syncCfg.hasUnsynced = false;
+          saveSyncCfg(); saveData(false); setFilter(currentFilter);
+          if (!silent) showToast(`Синхронизировано: ${notes.filter(n => !n.trashedAt).length} замет.`);
+        } catch (err) {
+          if (!silent) showToast('Ошибка синхр.: ' + err.message);
+        } finally {
+          isSyncRunning = false; btnSyncNow.classList.remove('syncing');
+        }
+      }
+
+      function setFilter(filterKey) {
+        currentFilter = filterKey;
+        if (filterKey === 'all') appTitle.textContent = 'Все заметки';
+        else if (filterKey === 'unfiled') appTitle.textContent = 'Без папки';
+        else if (filterKey === 'favorites') appTitle.textContent = 'Избранное';
+        else if (filterKey === 'trash') appTitle.textContent = 'Корзина';
+        else if (filterKey.startsWith('folder:')) {
+          const fld = getFolderById(filterKey.slice(7));
+          appTitle.textContent = fld ? fld.name : 'Все заметки';
+          if (!fld) currentFilter = 'all';
+        }
+        const isTrash = currentFilter === 'trash';
+        folderChipsBar.classList.toggle('hidden', isTrash);
+        trashBanner.classList.toggle('hidden', !isTrash);
+        btnAddNote.classList.toggle('hidden', isTrash || selectionMode);
+        renderFolderChips(); renderDrawerFolders(); renderNotesList();
+      }
+
+      function renderFolderChips() {
+        folderChipsBar.innerHTML = '';
+        const activeNotes = notes.filter(n => !n.trashedAt);
+        const addChip = (key, label, count, dotColor = null) => {
+          const btn = document.createElement('button'); btn.type = 'button';
+          btn.className = 'folder-chip' + (currentFilter === key ? ' active' : '');
+          if (dotColor) { const dot = document.createElement('span'); dot.className = 'chip-dot'; dot.style.background = dotColor; btn.appendChild(dot); }
+          const lbl = document.createElement('span'); lbl.textContent = label;
+          const cnt = document.createElement('span'); cnt.className = 'chip-count'; cnt.textContent = count;
+          btn.append(lbl, cnt); btn.addEventListener('click', () => setFilter(key));
+          folderChipsBar.appendChild(btn);
+        };
+        addChip('all', 'Все', activeNotes.length);
+        addChip('unfiled', 'Без папки', activeNotes.filter(n => !n.folderId || !getFolderById(n.folderId)).length);
+        addChip('favorites', '★ Избранное', activeNotes.filter(n => n.favorite).length);
+        folders.forEach(fld => addChip('folder:' + fld.id, fld.name, activeNotes.filter(n => n.folderId === fld.id).length, fld.color || '#007AFF'));
+        const newBtn = document.createElement('button'); newBtn.type = 'button';
+        newBtn.className = 'folder-chip add-chip'; newBtn.textContent = '+ Папка';
+        newBtn.addEventListener('click', () => openFolderModal(null));
+        folderChipsBar.appendChild(newBtn);
+      }
+
+      function renderDrawerFolders() {
+        document.querySelectorAll('.drawer-item[data-filter]').forEach(btn => btn.classList.toggle('active', btn.dataset.filter === currentFilter));
+        const activeNotes = notes.filter(n => !n.trashedAt);
+        drawerTrashCount.textContent = notes.filter(n => !!n.trashedAt).length;
+        drawerFoldersList.innerHTML = '';
+        if (folders.length === 0) {
+          drawerFoldersList.innerHTML = '<div style="padding:8px 18px; font-size:12px; color:var(--text-secondary);">Папок пока нет</div>';
+          return;
+        }
+        folders.forEach(fld => {
+          const cnt = activeNotes.filter(n => n.folderId === fld.id).length;
+          const row = document.createElement('div'); row.className = 'drawer-item-row';
+          const btn = document.createElement('button'); btn.type = 'button';
+          btn.className = 'drawer-item' + (currentFilter === 'folder:' + fld.id ? ' active' : '');
+          btn.innerHTML = `<span class="chip-dot" style="background:${fld.color || '#007AFF'}; width:11px; height:11px;"></span><span class="d-label"></span><span style="font-size:12px; opacity:0.65;">${cnt}</span>`;
+          btn.querySelector('.d-label').textContent = fld.name;
+          btn.addEventListener('click', () => { closeDrawer(); setFilter('folder:' + fld.id); });
+          const editBtn = document.createElement('button'); editBtn.type = 'button';
+          editBtn.className = 'drawer-mini-btn'; editBtn.textContent = '✎'; editBtn.title = 'Настроить папку';
+          editBtn.addEventListener('click', (e) => { e.stopPropagation(); closeDrawer(); openFolderModal(fld.id); });
+          row.append(btn, editBtn); drawerFoldersList.appendChild(row);
+        });
+      }
+
+      function enterSelectionMode(initialId) {
+        selectionMode = true; selectedIds.clear();
+        if (initialId) selectedIds.add(initialId);
+        headerNormal.classList.add('hidden'); headerSearch.classList.add('hidden');
+        headerSelection.classList.remove('hidden'); btnAddNote.classList.add('hidden');
+        updateSelectionHeader(); renderNotesList();
+      }
+      function exitSelectionMode() {
+        selectionMode = false; selectedIds.clear();
+        headerSelection.classList.add('hidden');
+        if (searchQuery) headerSearch.classList.remove('hidden'); else headerNormal.classList.remove('hidden');
+        btnAddNote.classList.toggle('hidden', currentFilter === 'trash');
+        renderNotesList();
+      }
+      function updateSelectionHeader() {
+        $('selection-count').textContent = `Выбрано: ${selectedIds.size}`;
+        const inTrash = currentFilter === 'trash';
+        $('btn-sel-pin').classList.toggle('hidden', inTrash);
+        $('btn-sel-fav').classList.toggle('hidden', inTrash);
+        $('btn-sel-move').classList.toggle('hidden', inTrash);
+      }
+
+      let lastRenderedVisibleIds = [];
+      function renderNotesList() {
+        const q = searchQuery.trim().toLowerCase(), isTrash = currentFilter === 'trash';
+        const filtered = notes.filter(note => {
+          if (isTrash) { if (!note.trashedAt) return false; }
+          else {
+            if (note.trashedAt) return false;
+            if (currentFilter === 'favorites' && !note.favorite) return false;
+            if (currentFilter === 'unfiled' && note.folderId && getFolderById(note.folderId)) return false;
+            if (currentFilter.startsWith('folder:') && note.folderId !== currentFilter.slice(7)) return false;
+          }
+          if (q && !getCachedNoteMeta(note).plainLower.includes(q)) return false;
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (!isTrash) {
+            const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+            if (pinDiff !== 0) return pinDiff;
+          }
+          if (uiPrefs.sortBy === 'alpha') return getCachedNoteMeta(a).firstLineText.localeCompare(getCachedNoteMeta(b).firstLineText, 'ru');
+          return b.updatedAt - a.updatedAt;
+        });
+
+        lastRenderedVisibleIds = filtered.map(n => n.id);
+        updateDrawerCounter();
+
+        if (filtered.length === 0) {
+          notesListEl.innerHTML = `<div class="empty-state"><svg width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><div>${q ? 'Ничего не найдено' : (isTrash ? 'Корзина пуста' : 'В этом разделе пока нет заметок')}</div></div>`;
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        filtered.forEach(note => {
+          const meta = getCachedNoteMeta(note), isSel = selectionMode && selectedIds.has(note.id);
+          const row = document.createElement('div');
+          row.className = 'note-item' + (isSel ? ' selected' : '');
+          if (note.bg && note.bg !== 'theme' && note.bg !== '#000000') row.style.borderLeft = `4px solid ${note.bg}`;
+
+          const topDiv = document.createElement('div'); topDiv.className = 'note-item-top';
+          if (selectionMode) {
+            const chk = document.createElement('span'); chk.className = 'note-select-chk'; chk.textContent = isSel ? '✓' : '';
+            topDiv.appendChild(chk);
+          }
+
+          const titleDiv = document.createElement('div'); titleDiv.className = 'note-item-title';
+          if (note.baseFontFamily && note.baseFontFamily !== 'inherit') titleDiv.style.fontFamily = note.baseFontFamily;
+          if (note.baseFontSize && note.baseFontSize !== 17) titleDiv.style.fontSize = Math.max(12, Math.min(20, Math.round(note.baseFontSize * 0.88))) + 'px';
+          if (meta.isEmpty) { titleDiv.classList.add('is-empty'); titleDiv.textContent = 'Пустая заметка'; }
+          else { if (meta.textAlign) titleDiv.style.textAlign = meta.textAlign; titleDiv.innerHTML = meta.previewHtml; }
+          topDiv.appendChild(titleDiv);
+
+          if (note.pinned || note.favorite) {
+            const icons = document.createElement('div'); icons.className = 'note-item-icons';
+            if (note.pinned) { const p = document.createElement('span'); p.className = 'note-item-pin'; p.textContent = '📌'; icons.appendChild(p); }
+            if (note.favorite) {
+              const s = document.createElement('span');
+              s.innerHTML = `<svg class="note-item-star" fill="currentColor" viewBox="0 0 24 24"><path d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>`;
+              icons.appendChild(s.firstElementChild);
+            }
+            topDiv.appendChild(icons);
+          }
+
+          const bottomDiv = document.createElement('div'); bottomDiv.className = 'note-item-bottom';
+          const fld = getFolderById(note.folderId);
+          if (fld) {
+            const badge = document.createElement('span'); badge.className = 'note-folder-badge';
+            badge.innerHTML = `<span class="chip-dot" style="background:${fld.color}; width:7px; height:7px;"></span><span></span>`;
+            badge.querySelector('span:last-child').textContent = fld.name;
+            bottomDiv.appendChild(badge);
+          }
+          if (meta.chkTotal > 0) {
+            const cbadge = document.createElement('span');
+            cbadge.className = 'note-chk-badge' + (meta.chkDone === meta.chkTotal ? ' all-done' : '');
+            cbadge.textContent = `☑ ${meta.chkDone}/${meta.chkTotal}`;
+            bottomDiv.appendChild(cbadge);
+          }
+          const dateSpan = document.createElement('span'); dateSpan.className = 'note-item-date';
+          dateSpan.textContent = formatDate(note.trashedAt || note.updatedAt);
+          bottomDiv.appendChild(dateSpan);
+
+          row.append(topDiv, bottomDiv);
+
+          let pressTimer = null, startX = 0, startY = 0, longPressed = false;
+          row.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            longPressed = false; startX = e.clientX; startY = e.clientY;
+            pressTimer = setTimeout(() => { longPressed = true; if (!selectionMode) enterSelectionMode(note.id); }, 420);
+          });
+          row.addEventListener('pointermove', (e) => {
+            if (pressTimer && (Math.abs(e.clientX - startX) > 8 || Math.abs(e.clientY - startY) > 8)) { clearTimeout(pressTimer); pressTimer = null; }
+          });
+          const cancelPress = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+          row.addEventListener('pointerup', cancelPress); row.addEventListener('pointercancel', cancelPress);
+          row.addEventListener('contextmenu', (e) => e.preventDefault());
+
+          row.addEventListener('click', () => {
+            if (longPressed) { longPressed = false; return; }
+            if (selectionMode) {
+              if (selectedIds.has(note.id)) selectedIds.delete(note.id); else selectedIds.add(note.id);
+              if (selectedIds.size === 0) exitSelectionMode(); else { updateSelectionHeader(); renderNotesList(); }
+              return;
+            }
+            if (isTrash) openTrashNoteModal(note); else openNote(note.id, false);
+          });
+          frag.appendChild(row);
+        });
+        notesListEl.innerHTML = ''; notesListEl.appendChild(frag);
+      }
+
+      function updateDrawerCounter() {
+        const n = notes.filter(x => !x.trashedAt).length, m10 = n % 10, m100 = n % 100;
+        let word = 'заметок';
+        if (m10 === 1 && m100 !== 11) word = 'заметка';
+        else if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) word = 'заметки';
+        drawerCount.textContent = `${n} ${word}`;
+      }
+      
+      function openTrashNoteModal(note) {
+        trashedModalNoteId = note.id;
+        $('trash-note-preview').textContent = htmlToPlainText(note.html) || 'Пустая заметка';
+        $('trash-note-modal').classList.remove('hidden');
+      }
+      function openFolderModal(folderId) {
+        editingFolderId = folderId;
+        const fld = folderId ? getFolderById(folderId) : null;
+        $('folder-modal-title').textContent = fld ? 'Редактировать папку' : 'Новая папка';
+        $('inp-folder-name').value = fld ? fld.name : '';
+        selectedFolderColor = fld ? fld.color : FOLDER_COLORS[0];
+        $('btn-delete-folder').classList.toggle('hidden', !fld);
+        const grid = $('folder-colors-grid'); grid.innerHTML = '';
+        FOLDER_COLORS.forEach(c => {
+          const dot = document.createElement('button'); dot.type = 'button';
+          dot.className = 'color-pill-dot' + (c === selectedFolderColor ? ' active' : '');
+          dot.style.background = c;
+          dot.onclick = () => { selectedFolderColor = c; grid.querySelectorAll('.color-pill-dot').forEach(d => d.classList.remove('active')); dot.classList.add('active'); };
+          grid.appendChild(dot);
+        });
+        $('folder-modal').classList.remove('hidden');
+        setTimeout(() => $('inp-folder-name').focus(), 60);
+      }
+      function closeFolderModal() { $('folder-modal').classList.add('hidden'); editingFolderId = null; }
+
+      function copyNoteToFolder(note, folderId, folderName) {
+        if (!note) return;
+        if (note.id === activeNoteId) note.html = getCleanEditorHtml();
+        notes.unshift({
+          id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          html: note.html || '', updatedAt: Date.now(), favorite: !!note.favorite,
+          pinned: false, trashedAt: null, bg: note.bg || 'theme', folderId: folderId || null,
+          baseFontSize: note.baseFontSize || 17, baseFontFamily: note.baseFontFamily || 'inherit'
+        });
+        saveData(); renderFolderChips(); renderDrawerFolders(); renderNotesList();
+        showToast(folderId ? `Скопировано в «${folderName}»` : 'Скопировано в «Без папки»');
+      }
+
+      function openMoveFolderModal(mode = 'move') {
+        if (mode !== 'bulk_move' && !activeNoteId) return;
+        const note = mode !== 'bulk_move' ? notes.find(n => n.id === activeNoteId) : null;
+        if (mode !== 'bulk_move' && !note) return;
+        folderPickerMode = mode;
+        $('move-folder-modal-title').textContent =
+          mode === 'copy' ? 'Копировать заметку в папку' :
+          mode === 'bulk_move' ? `Переместить (${selectedIds.size}) в папку` : 'Выбрать папку для заметки';
+        const list = $('move-folder-list'); list.innerHTML = '';
+        const makeRow = (folderId, name, color) => {
+          const btn = document.createElement('button'); btn.type = 'button';
+          const isCurrent = note ? ((note.folderId || null) === (folderId || null)) : false;
+          btn.className = 'folder-pick-item' + (mode === 'move' && isCurrent ? ' active' : '');
+          const rightMark = mode === 'move' ? (isCurrent ? '✓' : '') : (isCurrent ? 'текущая' : '');
+          btn.innerHTML = `<span style="display:flex; align-items:center; gap:9px; min-width:0;"><span class="chip-dot" style="background:${color}; width:11px; height:11px;"></span><span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span></span><span style="font-size:12px; opacity:0.7;">${rightMark}</span>`;
+          btn.querySelector('span:first-child span:last-child').textContent = name;
+          btn.onclick = () => {
+            if (mode === 'copy') copyNoteToFolder(note, folderId, name);
+            else if (mode === 'bulk_move') {
+              const now = Date.now();
+              notes.forEach(n => { if (selectedIds.has(n.id)) { n.folderId = folderId; n.updatedAt = now; } });
+              saveData(); exitSelectionMode(); renderFolderChips(); renderDrawerFolders();
+              showToast(folderId ? `Перемещено в «${name}»` : 'Убрано в «Без папки»');
+            } else {
+              note.folderId = folderId; note.updatedAt = Date.now();
+              saveData(); updateEditorFolderMeta(note); renderFolderChips(); renderDrawerFolders(); renderNotesList();
+              showToast(folderId ? `Перемещено в «${name}»` : 'Убрано в «Без папки»');
+            }
+            $('move-folder-modal').classList.add('hidden');
+          };
+          list.appendChild(btn);
+        };
+        makeRow(null, 'Без папки', 'var(--text-secondary)');
+        folders.forEach(f => makeRow(f.id, f.name, f.color || '#007AFF'));
+        $('move-folder-modal').classList.remove('hidden');
+      }
+
+      function exportActiveNoteToTxt() {
+        if (!activeNoteId) return;
+        const curHtml = getCleanEditorHtml(), text = htmlToTxtExport(curHtml);
+        if (!text) return showToast('Заметка пуста');
+        const rawTitle = getFirstLinePreview(curHtml).replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim();
+        downloadTextFile((rawTitle.slice(0, 50) || 'note') + '.txt', text, 'text/plain;charset=utf-8');
+      }
+      function updateEditorFolderMeta(note) {
+        const fld = getFolderById(note.folderId);
+        $('editor-folder-name').textContent = fld ? fld.name : 'Без папки';
+        $('editor-folder-dot').style.background = fld ? (fld.color || '#007AFF') : 'var(--text-secondary)';
+      }
+      function updateEditorStats() { $('editor-stats').textContent = `${htmlToPlainText(getCleanEditorHtml()).length} симв.`; }
+      function applyNoteBackground(bgValue) {
+        if (!bgValue || bgValue === 'theme') { noteScrollArea.style.backgroundColor = 'var(--bg-black)'; noteRichEditor.style.color = 'var(--text-primary)'; }
+        else { noteScrollArea.style.backgroundColor = bgValue; noteRichEditor.style.color = '#F2F2F2'; }
+        document.querySelectorAll('.bg-swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.hex === (bgValue || 'theme')));
+      }
+
+      function stripAutoLinks(root = noteRichEditor) {
+        root.querySelectorAll('a.auto-link').forEach(a => a.replaceWith(document.createTextNode(a.textContent || '')));
+        root.normalize();
+      }
+      function getCleanEditorHtml() {
+        if (!noteRichEditor.querySelector('a.auto-link')) return noteRichEditor.innerHTML;
+        const clone = noteRichEditor.cloneNode(true); stripAutoLinks(clone); return clone.innerHTML;
+      }
+      function linkifyViewMode() {
+        if (isEditing) return;
+        stripAutoLinks(noteRichEditor);
+        const urlRe = /(https?:\/\/[^\s<>"'()]+)/g;
+        const walker = document.createTreeWalker(noteRichEditor, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.includes('http')) return NodeFilter.FILTER_REJECT;
+            const p = node.parentElement;
+            return (p && p.closest('a, code, pre')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+          }
+        });
+        const targets = []; let cur;
+        while ((cur = walker.nextNode())) targets.push(cur);
+        targets.forEach(textNode => {
+          const text = textNode.nodeValue; urlRe.lastIndex = 0;
+          if (!urlRe.test(text)) return; urlRe.lastIndex = 0;
+          const frag = document.createDocumentFragment(); let last = 0, m;
+          while ((m = urlRe.exec(text)) !== null) {
+            if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+            const a = document.createElement('a'); a.className = 'note-link auto-link';
+            a.href = m[1]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = m[1];
+            frag.appendChild(a); last = m.index + m[1].length;
+          }
+          if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+          textNode.parentNode.replaceChild(frag, textNode);
+        });
+      }
+
+      function setToolbarExpanded(expanded) {
+        isToolbarExpanded = !!expanded && isEditing;
+        if (!isToolbarExpanded) closeColorPopover();
+        richToolbar.classList.toggle('hidden', !isToolbarExpanded);
+        btnToggleToolbar.classList.toggle('active', isToolbarExpanded);
+        if (isToolbarExpanded) updateToolbarStates();
+      }
+      function updatePinIcon(isPinned) { btnPin.classList.toggle('active', !!isPinned); }
+      function updateStarIcon(isFav) { iconStarOutline.classList.toggle('hidden', !!isFav); iconStarFilled.classList.toggle('hidden', !isFav); }
+      function closeDropdowns() { moreDropdown.classList.add('hidden'); }
+
+      function openNote(noteId, startEditing = false) {
+        const note = notes.find(n => n.id === noteId); if (!note) return;
+        activeNoteId = noteId; savedRange = null;
+        closeDropdowns(); closeColorPopover(); bgPaletteBar.classList.add('hidden');
+        applyNoteBackground(note.bg || 'theme'); updatePinIcon(note.pinned); updateStarIcon(note.favorite); updateEditorFolderMeta(note);
+        noteRichEditor.innerHTML = note.html || '';
+        const baseSz = note.baseFontSize || 17, baseFam = note.baseFontFamily || 'inherit';
+        noteRichEditor.style.fontSize = baseSz + 'px'; noteRichEditor.style.fontFamily = baseFam;
+        selectFontSize.value = String(FONT_SIZES.includes(baseSz) ? baseSz : 17); selectFontFamily.value = baseFam;
+        updateEditorStats(); bindChecklistListeners(); editorScreen.classList.remove('hidden'); setEditMode(startEditing);
+      }
+      function setEditMode(edit) {
+        isEditing = edit;
+        if (edit) {
+          stripAutoLinks(noteRichEditor); noteRichEditor.setAttribute('contenteditable', 'true');
+          viewFloatingPill.classList.add('hidden'); btnDoneEdit.classList.remove('hidden'); btnToggleToolbar.classList.remove('hidden');
+          setToolbarExpanded(false); noteRichEditor.focus(); placeCaretAtEnd(noteRichEditor); saveSelection(); updateToolbarStates();
+        } else {
+          setToolbarExpanded(false); noteRichEditor.setAttribute('contenteditable', 'false');
+          btnDoneEdit.classList.add('hidden'); btnToggleToolbar.classList.add('hidden');
+          viewFloatingPill.classList.remove('hidden'); linkifyViewMode();
+        }
+      }
+      function placeCaretAtEnd(el) {
+        try { const r = document.createRange(), s = window.getSelection(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r); } catch (e) {}
+      }
+      function createNewNote() {
+        const defaultFolderId = currentFilter.startsWith('folder:') ? currentFilter.slice(7) : null;
+        const newNote = {
+          id: 'note_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+          html: '', updatedAt: Date.now(), favorite: currentFilter === 'favorites',
+          pinned: false, trashedAt: null, bg: 'theme', folderId: defaultFolderId,
+          baseFontSize: 17, baseFontFamily: 'inherit'
+        };
+        notes.unshift(newNote); saveData(); openNote(newNote.id, true);
+      }
+      function closeEditor() {
+        clearTimeout(saveDebounce);
+        if (activeNoteId) {
+          const idx = notes.findIndex(n => n.id === activeNoteId);
+          if (idx !== -1) {
+            const cur = getCleanEditorHtml();
+            if (htmlToPlainText(cur) === '' && !noteRichEditor.querySelector('.chk-item')) notes.splice(idx, 1);
+            else if (notes[idx].html !== cur) { notes[idx].html = cur; notes[idx].updatedAt = Date.now(); }
+            saveData();
+          }
+        }
+        activeNoteId = null; isEditing = false; isToolbarExpanded = false; savedRange = null;
+        closeDropdowns(); setToolbarExpanded(false); btnToggleToolbar.classList.add('hidden'); btnDoneEdit.classList.add('hidden');
+        bgPaletteBar.classList.add('hidden'); editorScreen.classList.add('hidden');
+        renderFolderChips(); renderDrawerFolders(); renderNotesList();
+      }
+      function scheduleAutoSave() {
+        if (!activeNoteId) return;
+        const note = notes.find(n => n.id === activeNoteId); if (!note) return;
+        note.html = getCleanEditorHtml(); note.updatedAt = Date.now(); updateEditorStats();
+        clearTimeout(saveDebounce);
+        saveDebounce = setTimeout(() => { saveData(); saveStatus.classList.add('visible'); setTimeout(() => saveStatus.classList.remove('visible'), 1100); }, 450);
+      }
+
+      function saveSelection() {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0) { const r = sel.getRangeAt(0); if (noteRichEditor.contains(r.commonAncestorContainer)) savedRange = r.cloneRange(); }
+      }
+      function restoreSelection() {
+        noteRichEditor.focus();
+        if (savedRange) { try { const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(savedRange); return sel.getRangeAt(0); } catch (e) {} }
+        const sel = window.getSelection(); return (sel && sel.rangeCount > 0) ? sel.getRangeAt(0) : null;
+      }
+      function execRichCommand(cmd, value = null) {
+        if (!isEditing) return; restoreSelection();
+        try { document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, value); } catch (e) {}
+        saveSelection(); scheduleAutoSave(); updateToolbarStates();
+      }
+      function applyStyleToSelectionOrNote(styleProp, styleVal, noteFieldProp, noteFieldVal) {
+        if (!isEditing) return;
+        const range = restoreSelection(), note = notes.find(n => n.id === activeNoteId);
+        if (!range || range.collapsed) {
+          noteRichEditor.style[styleProp] = styleVal;
+          if (note && noteFieldProp) { note[noteFieldProp] = noteFieldVal; note.updatedAt = Date.now(); }
+          scheduleAutoSave(); return;
+        }
+        try {
+          const frag = range.extractContents();
+          frag.querySelectorAll('span').forEach(sp => {
+            sp.style[styleProp] = '';
+            if (!sp.getAttribute('style') || sp.getAttribute('style').trim() === '') { while (sp.firstChild) sp.parentNode.insertBefore(sp.firstChild, sp); sp.remove(); }
+          });
+          const wrapper = document.createElement('span'); wrapper.style[styleProp] = styleVal; wrapper.appendChild(frag);
+          range.insertNode(wrapper);
+          const nr = document.createRange(); nr.selectNodeContents(wrapper);
+          const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr); savedRange = nr.cloneRange();
+        } catch (e) { document.execCommand('styleWithCSS', false, true); }
+        scheduleAutoSave();
+      }
+      function applyFontSizePx(px) { if (FONT_SIZES.includes(px)) selectFontSize.value = String(px); applyStyleToSelectionOrNote('fontSize', px + 'px', 'baseFontSize', px); }
+      function getCurrentSelectionFontSize() {
+        if (savedRange && !savedRange.collapsed) {
+          let el = savedRange.startContainer.nodeType === 3 ? savedRange.startContainer.parentElement : savedRange.startContainer;
+          if (el && noteRichEditor.contains(el)) return Math.round(parseFloat(getComputedStyle(el).fontSize)) || 17;
+        }
+        const note = notes.find(n => n.id === activeNoteId); return (note && note.baseFontSize) ? note.baseFontSize : 17;
+      }
+      function stepFontSize(delta) { const next = Math.max(10, Math.min(48, getCurrentSelectionFontSize() + delta)); applyFontSizePx(next); showToast(`Размер: ${next}px`); }
+      function applyFontFamily(fam) { applyStyleToSelectionOrNote('fontFamily', fam === 'inherit' ? '' : fam, 'baseFontFamily', fam); }
+
+      function openColorPopover(mode) {
+        if (activeColorMode === mode && !colorPopover.classList.contains('hidden')) { closeColorPopover(); return; }
+        activeColorMode = mode;
+        colorPopoverTitle.textContent = mode === 'fg' ? 'ЦВЕТ ТЕКСТА' : 'ЦВЕТ МАРКЕРА (ФОН ТЕКСТА)';
+        colorPopoverGrid.innerHTML = '';
+        const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'color-reset-chip';
+        resetBtn.textContent = mode === 'fg' ? 'По теме' : 'Без заливки';
+        resetBtn.addEventListener('mousedown', e => e.preventDefault());
+        resetBtn.addEventListener('click', () => {
+          if (mode === 'fg') { applyStyleToSelectionOrNote('color', '', null, null); $('fg-indicator').style.background = 'var(--text-primary)'; }
+          else { applyStyleToSelectionOrNote('backgroundColor', '', null, null); $('hl-indicator').style.background = 'transparent'; }
+          closeColorPopover();
+        });
+        colorPopoverGrid.appendChild(resetBtn);
+        (mode === 'fg' ? TEXT_COLORS : HIGHLIGHT_COLORS).forEach(hex => {
+          const dot = document.createElement('button'); dot.type = 'button'; dot.className = 'color-pill-dot'; dot.style.background = hex;
+          dot.addEventListener('mousedown', e => e.preventDefault());
+          dot.addEventListener('click', () => {
+            if (mode === 'fg') { execRichCommand('foreColor', hex); $('fg-indicator').style.background = hex; }
+            else { execRichCommand('hiliteColor', hex); $('hl-indicator').style.background = hex; }
+            closeColorPopover();
+          });
+          colorPopoverGrid.appendChild(dot);
+        });
+        const np = document.createElement('input'); np.type = 'color'; np.className = 'custom-color-native'; np.title = 'Свой цвет';
+        np.value = mode === 'fg' ? '#ffd54f' : '#007aff';
+        np.addEventListener('input', (e) => {
+          if (mode === 'fg') { execRichCommand('foreColor', e.target.value); $('fg-indicator').style.background = e.target.value; }
+          else { execRichCommand('hiliteColor', e.target.value); $('hl-indicator').style.background = e.target.value; }
+        });
+        colorPopoverGrid.appendChild(np); colorPopover.classList.remove('hidden');
+      }
+      function closeColorPopover() { colorPopover.classList.add('hidden'); activeColorMode = null; }
+
+      function createChecklistNode(textHtml = '<br>') {
+        const div = document.createElement('div'); div.className = 'chk-item';
+        div.innerHTML = `<input type="checkbox" class="chk-box"><span class="chk-text"></span>`;
+        div.querySelector('.chk-text').innerHTML = textHtml; return div;
+      }
+      function insertChecklistItem() {
+        if (!isEditing) return;
+        const range = restoreSelection(), div = createChecklistNode('Пункт списка');
+        if (range) {
+          range.collapse(false); range.insertNode(div);
+          const r = document.createRange(); r.selectNodeContents(div.querySelector('.chk-text'));
+          const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); savedRange = r.cloneRange();
+        } else noteRichEditor.appendChild(div);
+        bindChecklistListeners(); scheduleAutoSave();
+      }
+      function bindChecklistListeners() {
+        noteRichEditor.querySelectorAll('.chk-box').forEach(chk => {
+          if (chk.checked) chk.setAttribute('checked', 'checked'); else chk.removeAttribute('checked');
+          chk.onchange = () => {
+            if (chk.checked) chk.setAttribute('checked', 'checked'); else chk.removeAttribute('checked');
+            const span = chk.parentElement.querySelector('.chk-text');
+            if (span) span.classList.toggle('chk-done', chk.checked);
+            scheduleAutoSave();
+          };
+        });
+      }
+      function toggleInlineCode() {
+        if (!isEditing) return;
+        const range = restoreSelection(); if (!range) return;
+        const sel = window.getSelection(), p = sel.anchorNode && sel.anchorNode.parentElement ? sel.anchorNode.parentElement.closest('code') : null;
+        if (p) p.replaceWith(document.createTextNode(p.textContent));
+        else if (!range.isCollapsed) { const c = document.createElement('code'); c.textContent = range.toString(); range.deleteContents(); range.insertNode(c); }
+        else { const c = document.createElement('code'); c.textContent = 'код'; range.insertNode(c); }
+        saveSelection(); scheduleAutoSave();
+      }
+      function clearAllNoteFormatting() {
+        const plain = htmlToPlainText(getCleanEditorHtml()), note = notes.find(n => n.id === activeNoteId);
+        noteRichEditor.style.fontSize = '17px'; noteRichEditor.style.fontFamily = 'inherit';
+        if (note) { note.baseFontSize = 17; note.baseFontFamily = 'inherit'; note.updatedAt = Date.now(); }
+        selectFontSize.value = '17'; selectFontFamily.value = 'inherit';
+        noteRichEditor.innerHTML = !plain ? '' : plain.split('\n').map(l => `<div>${l ? escapeHtml(l) : '<br>'}</div>`).join('');
+        scheduleAutoSave(); showToast('Форматирование очищено');
+      }
+      function updateToolbarStates() {
+        if (!isEditing || !isToolbarExpanded) return;
+        ['bold','italic','underline','strikeThrough','insertUnorderedList','insertOrderedList','justifyLeft','justifyCenter','justifyRight'].forEach(cmd => {
+          const btn = richToolbar.querySelector(`.fmt-btn[data-cmd="${cmd}"]`);
+          if (btn) { try { btn.classList.toggle('active', document.queryCommandState(cmd)); } catch (e) {} }
+        });
+      }
+      function initPalettes() {
+        bgSwatches.innerHTML = '';
+        NOTE_BACKGROUNDS.forEach(item => {
+          const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'bg-swatch';
+          btn.dataset.hex = item.hex; btn.title = item.name;
+          btn.style.background = item.hex === 'theme' ? 'linear-gradient(135deg, var(--bg) 50%, var(--accent) 50%)' : item.hex;
+          btn.addEventListener('click', () => {
+            if (!activeNoteId) return;
+            const note = notes.find(n => n.id === activeNoteId);
+            if (note) { note.bg = item.hex; note.updatedAt = Date.now(); saveData(); applyNoteBackground(item.hex); }
+          });
+          bgSwatches.appendChild(btn);
+        });
+      }
+      function openDrawer() { renderDrawerFolders(); drawerOverlay.classList.remove('hidden'); requestAnimationFrame(() => { drawerBackdrop.classList.add('open'); drawerPanel.classList.add('open'); }); }
+      function closeDrawer() { drawerBackdrop.classList.remove('open'); drawerPanel.classList.remove('open'); setTimeout(() => drawerOverlay.classList.add('hidden'), 240); }
+
+      btnSyncNow.addEventListener('click', () => syncWithServer(false));
+      $('btn-drawer-sync').addEventListener('click', () => { closeDrawer(); syncWithServer(false); });
+      $('btn-drawer-sync-settings').addEventListener('click', () => { closeDrawer(); openSyncModal(); });
+      $('btn-cancel-sync').addEventListener('click', () => $('sync-modal').classList.add('hidden'));
+      $('btn-save-sync').addEventListener('click', () => {
+        const url = $('inp-sync-url').value.trim().replace(/\/+$/, ''), key = $('inp-sync-key').value.trim();
+        if (!/^https?:\/\//i.test(url)) return showToast('Укажите корректный URL (https://...)');
+        if (key.length < 4) return showToast('Ключ должен быть от 4 символов');
+        syncCfg.url = url; syncCfg.key = key; syncCfg.autoSync = $('chk-sync-auto').checked;
+        saveSyncCfg(); $('sync-modal').classList.add('hidden'); syncWithServer(false);
+      });
+
+      btnViewMode.addEventListener('click', () => {
+        uiPrefs.viewMode = uiPrefs.viewMode === 'grid' ? 'list' : 'grid'; saveUiPrefs(); renderNotesList();
+        showToast(uiPrefs.viewMode === 'grid' ? 'Вид: плитка (2 колонки)' : 'Вид: список');
+      });
+      btnSortMode.addEventListener('click', () => {
+        uiPrefs.sortBy = uiPrefs.sortBy === 'updated' ? 'alpha' : 'updated'; saveUiPrefs(); renderNotesList();
+        showToast(uiPrefs.sortBy === 'alpha' ? 'Сортировка: А → Я' : 'Сортировка: по дате');
+      });
+      document.querySelectorAll('.theme-chip').forEach(btn => btn.addEventListener('click', () => { uiPrefs.theme = btn.dataset.theme; saveUiPrefs(); }));
+
+      $('btn-sel-close').addEventListener('click', exitSelectionMode);
+      $('btn-sel-all').addEventListener('click', () => {
+        if (selectedIds.size === lastRenderedVisibleIds.length) selectedIds.clear();
+        else lastRenderedVisibleIds.forEach(id => selectedIds.add(id));
+        if (selectedIds.size === 0) exitSelectionMode(); else { updateSelectionHeader(); renderNotesList(); }
+      });
+      $('btn-sel-pin').addEventListener('click', () => {
+        const now = Date.now(), selNotes = notes.filter(n => selectedIds.has(n.id)), target = !selNotes.every(n => n.pinned);
+        selNotes.forEach(n => { n.pinned = target; n.updatedAt = now; });
+        saveData(); exitSelectionMode(); showToast(target ? 'Заметки закреплены' : 'Откреплено');
+      });
+      $('btn-sel-fav').addEventListener('click', () => {
+        const now = Date.now(), selNotes = notes.filter(n => selectedIds.has(n.id)), target = !selNotes.every(n => n.favorite);
+        selNotes.forEach(n => { n.favorite = target; n.updatedAt = now; });
+        saveData(); exitSelectionMode(); renderFolderChips(); showToast(target ? 'Добавлено в избранное' : 'Убрано из избранного');
+      });
+      $('btn-sel-move').addEventListener('click', () => openMoveFolderModal('bulk_move'));
+      $('btn-sel-trash').addEventListener('click', () => {
+        const count = selectedIds.size; if (!count) return;
+        const inTrash = currentFilter === 'trash';
+        showConfirm(inTrash ? 'Удалить навсегда?' : 'В корзину?',
+          inTrash ? `Выбранные заметки (${count}) будут удалены безвозвратно.` : `Переместить выбранные заметки (${count}) в корзину?`,
+          () => {
+            const now = Date.now();
+            if (inTrash) { selectedIds.forEach(id => { deletedNotes[id] = now; }); notes = notes.filter(n => !selectedIds.has(n.id)); }
+            else notes.forEach(n => { if (selectedIds.has(n.id)) { n.trashedAt = now; n.pinned = false; n.updatedAt = now; } });
+            saveData(); exitSelectionMode(); renderFolderChips(); renderDrawerFolders();
+            showToast(inTrash ? 'Удалено навсегда' : 'Перемещено в корзину');
+          }, true);
+      });
+
+      $('btn-trash-cancel').addEventListener('click', () => $('trash-note-modal').classList.add('hidden'));
+      $('btn-trash-restore').addEventListener('click', () => {
+        const note = notes.find(n => n.id === trashedModalNoteId);
+        if (note) { note.trashedAt = null; note.updatedAt = Date.now(); saveData(); }
+        $('trash-note-modal').classList.add('hidden'); renderFolderChips(); renderDrawerFolders(); renderNotesList(); showToast('Заметка восстановлена');
+      });
+      $('btn-trash-purge').addEventListener('click', () => {
+        if (!trashedModalNoteId) return;
+        deletedNotes[trashedModalNoteId] = Date.now(); notes = notes.filter(n => n.id !== trashedModalNoteId);
+        saveData(); $('trash-note-modal').classList.add('hidden'); renderFolderChips(); renderDrawerFolders(); renderNotesList(); showToast('Удалено навсегда');
+      });
+      $('btn-empty-trash').addEventListener('click', () => {
+        const trashed = notes.filter(n => !!n.trashedAt); if (trashed.length === 0) return showToast('Корзина уже пуста');
+        showConfirm('Очистить корзину?', `Все заметки в корзине (${trashed.length}) будут удалены безвозвратно.`, () => {
+          const now = Date.now(); trashed.forEach(n => { deletedNotes[n.id] = now; });
+          notes = notes.filter(n => !n.trashedAt); saveData(); renderFolderChips(); renderDrawerFolders(); renderNotesList(); showToast('Корзина очищена');
+        }, true);
+      });
+
+      btnAddNote.addEventListener('click', createNewNote);
+      btnBack.addEventListener('click', closeEditor);
+      btnPillEdit.addEventListener('click', () => setEditMode(true));
+      btnPillShare.addEventListener('click', () => {
+        const text = htmlToTxtExport(getCleanEditorHtml()); if (!text) return showToast('Заметка пуста');
+        if (navigator.share) navigator.share({ title: getFirstLinePreview(getCleanEditorHtml()), text }).catch(() => {}); else copyTextFallback(text);
+      });
+      btnDoneEdit.addEventListener('click', () => { scheduleAutoSave(); setEditMode(false); showToast('Изменения сохранены'); });
+      btnToggleToolbar.addEventListener('mousedown', (e) => e.preventDefault());
+      btnToggleToolbar.addEventListener('click', () => { if (isEditing) setToolbarExpanded(!isToolbarExpanded); });
+
+      noteRichEditor.addEventListener('click', (e) => {
+        const link = e.target.closest ? e.target.closest('a.note-link, a[href]') : null;
+        if (!isEditing && link) { e.preventDefault(); e.stopPropagation(); const href = link.getAttribute('href'); if (href) window.open(href, '_blank', 'noopener,noreferrer'); return; }
+        if (e.target.classList && e.target.classList.contains('chk-box')) return;
+        if (!isEditing && (!window.getSelection() || window.getSelection().toString().length === 0)) setEditMode(true);
+      });
+      noteRichEditor.addEventListener('keydown', (e) => {
+        if (!isEditing || e.key !== 'Enter' || e.shiftKey) return;
+        const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
+        const range = sel.getRangeAt(0), startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
+        const chkItem = startEl ? startEl.closest('.chk-item') : null; if (!chkItem) return;
+        e.preventDefault();
+        const chkText = chkItem.querySelector('.chk-text'), currentPlain = chkText ? (chkText.textContent || '').trim() : '';
+        if (currentPlain === '') {
+          const nextDiv = document.createElement('div'); nextDiv.innerHTML = '<br>'; chkItem.replaceWith(nextDiv);
+          const nr = document.createRange(); nr.setStart(nextDiv, 0); nr.collapse(true); sel.removeAllRanges(); sel.addRange(nr); savedRange = nr.cloneRange();
+        } else {
+          let tailHtml = '<br>';
+          if (chkText) {
+            const tailRange = document.createRange(); tailRange.setStart(range.endContainer, range.endOffset); tailRange.setEnd(chkText, chkText.childNodes.length);
+            const frag = tailRange.extractContents(), tmp = document.createElement('div'); tmp.appendChild(frag);
+            if ((tmp.textContent || '').length > 0) tailHtml = tmp.innerHTML;
+            if ((chkText.textContent || '').length === 0) chkText.innerHTML = '<br>';
+          }
+          const newItem = createChecklistNode(tailHtml); chkItem.insertAdjacentElement('afterend', newItem);
+          const newSpan = newItem.querySelector('.chk-text'), nr = document.createRange(); nr.setStart(newSpan, 0); nr.collapse(true);
+          sel.removeAllRanges(); sel.addRange(nr); savedRange = nr.cloneRange(); bindChecklistListeners();
+        }
+        scheduleAutoSave();
+      });
+
+      document.addEventListener('selectionchange', () => { if (isEditing) { saveSelection(); updateToolbarStates(); } });
+      noteRichEditor.addEventListener('input', scheduleAutoSave);
+      noteRichEditor.addEventListener('blur', saveSelection);
+      noteRichEditor.addEventListener('keyup', () => { saveSelection(); updateToolbarStates(); });
+      noteRichEditor.addEventListener('mouseup', () => { saveSelection(); updateToolbarStates(); });
+      richToolbar.querySelectorAll('.fmt-btn').forEach(btn => { btn.addEventListener('mousedown', (e) => e.preventDefault()); if (btn.dataset.cmd) btn.addEventListener('click', () => execRichCommand(btn.dataset.cmd)); });
+      btnFmtCode.addEventListener('click', toggleInlineCode);
+      btnFmtChecklist.addEventListener('click', insertChecklistItem);
+      btnFmtClear.addEventListener('click', () => { execRichCommand('removeFormat'); applyStyleToSelectionOrNote('fontSize', '', null, null); applyStyleToSelectionOrNote('fontFamily', '', null, null); showToast('Стиль выделения сброшен'); });
+      selectFontFamily.addEventListener('change', (e) => applyFontFamily(e.target.value));
+      selectFontSize.addEventListener('change', (e) => applyFontSizePx(Number(e.target.value)));
+      btnFontDec.addEventListener('click', () => stepFontSize(-2));
+      btnFontInc.addEventListener('click', () => stepFontSize(2));
+      $('btn-open-fg-palette').addEventListener('click', () => openColorPopover('fg'));
+      $('btn-open-bg-palette').addEventListener('click', () => openColorPopover('hl'));
+      $('btn-color-popover-close').addEventListener('click', closeColorPopover);
+
+      btnPin.addEventListener('click', () => {
+        const note = notes.find(n => n.id === activeNoteId); if (!note) return;
+        note.pinned = !note.pinned; note.updatedAt = Date.now(); saveData(); updatePinIcon(note.pinned);
+        showToast(note.pinned ? 'Закреплено наверху' : 'Откреплено');
+      });
+      btnFavorite.addEventListener('click', () => {
+        const note = notes.find(n => n.id === activeNoteId); if (!note) return;
+        note.favorite = !note.favorite; note.updatedAt = Date.now(); saveData(); updateStarIcon(note.favorite);
+        showToast(note.favorite ? 'Добавлено в избранное' : 'Убрано из избранного');
+      });
+      btnBgPalette.addEventListener('click', () => { closeDropdowns(); bgPaletteBar.classList.toggle('hidden'); });
+      btnMore.addEventListener('click', (e) => { e.stopPropagation(); moreDropdown.classList.toggle('hidden'); });
+      document.addEventListener('click', (e) => { if (!moreDropdown.contains(e.target) && e.target !== btnMore) closeDropdowns(); });
+      $('btn-editor-folder').addEventListener('click', () => openMoveFolderModal('move'));
+      actionMoveFolder.addEventListener('click', () => { closeDropdowns(); openMoveFolderModal('move'); });
+      actionCopyToFolder.addEventListener('click', () => { closeDropdowns(); openMoveFolderModal('copy'); });
+      actionExportTxt.addEventListener('click', () => { closeDropdowns(); exportActiveNoteToTxt(); });
+      actionCopy.addEventListener('click', () => { closeDropdowns(); const t = htmlToPlainText(getCleanEditorHtml()); if (!t) return showToast('Заметка пуста'); copyTextFallback(t); });
+      actionClearFormat.addEventListener('click', () => { closeDropdowns(); clearAllNoteFormatting(); });
+      actionDelete.addEventListener('click', () => {
+        closeDropdowns(); if (!activeNoteId) return;
+        const note = notes.find(n => n.id === activeNoteId); if (!note) return;
+        note.html = getCleanEditorHtml(); note.trashedAt = Date.now(); note.pinned = false; note.updatedAt = Date.now(); saveData();
+        activeNoteId = null; isEditing = false; isToolbarExpanded = false; setToolbarExpanded(false);
+        btnToggleToolbar.classList.add('hidden'); btnDoneEdit.classList.add('hidden'); editorScreen.classList.add('hidden');
+        renderFolderChips(); renderDrawerFolders(); renderNotesList(); showToast('Перемещено в корзину');
+      });
+
+      function openSearch() { headerNormal.classList.add('hidden'); headerSearch.classList.remove('hidden'); searchInput.focus(); }
+      function closeSearch() { searchQuery = ''; searchInput.value = ''; btnSearchClear.classList.add('hidden'); headerSearch.classList.add('hidden'); headerNormal.classList.remove('hidden'); renderNotesList(); }
+      btnSearchOpen.addEventListener('click', openSearch);
+      btnSearchClose.addEventListener('click', closeSearch);
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value; btnSearchClear.classList.toggle('hidden', searchQuery.length === 0);
+        clearTimeout(searchDebounce); searchDebounce = setTimeout(renderNotesList, 120);
+      });
+      btnSearchClear.addEventListener('click', () => { searchQuery = ''; searchInput.value = ''; btnSearchClear.classList.add('hidden'); searchInput.focus(); renderNotesList(); });
+
+      btnMenu.addEventListener('click', openDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+      document.querySelectorAll('.drawer-item[data-filter]').forEach(btn => btn.addEventListener('click', () => {
+        if (selectionMode) exitSelectionMode(); closeDrawer(); setFilter(btn.dataset.filter);
+      }));
+      $('btn-quick-new-folder').addEventListener('click', () => openFolderModal(null));
+      $('btn-drawer-add-folder').addEventListener('click', () => { closeDrawer(); openFolderModal(null); });
+      $('btn-cancel-folder').addEventListener('click', closeFolderModal);
+      $('btn-save-folder').addEventListener('click', () => {
+        const name = $('inp-folder-name').value.trim();
+        if (!name) { showToast('Введите название папки'); $('inp-folder-name').focus(); return; }
+        if (editingFolderId) {
+          const fld = getFolderById(editingFolderId);
+          if (fld) { fld.name = name; fld.color = selectedFolderColor; fld.updatedAt = Date.now(); }
+          showToast('Папка обновлена');
+        } else {
+          const newFld = { id: 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2,5), name, color: selectedFolderColor, updatedAt: Date.now() };
+          folders.push(newFld);
+          if (!$('move-folder-modal').classList.contains('hidden')) {
+            if (folderPickerMode === 'bulk_move') {
+              const now = Date.now();
+              notes.forEach(n => { if (selectedIds.has(n.id)) { n.folderId = newFld.id; n.updatedAt = now; } });
+              exitSelectionMode(); showToast(`Перемещено в «${name}»`);
+            } else if (activeNoteId) {
+              const note = notes.find(n => n.id === activeNoteId);
+              if (note) {
+                if (folderPickerMode === 'copy') copyNoteToFolder(note, newFld.id, newFld.name);
+                else { note.folderId = newFld.id; note.updatedAt = Date.now(); updateEditorFolderMeta(note); showToast(`Папка «${name}» создана`); }
+              }
+            }
+            $('move-folder-modal').classList.add('hidden');
+          } else showToast(`Папка «${name}» создана`);
+        }
+        saveData(); closeFolderModal(); setFilter(currentFilter);
+      });
+      $('btn-delete-folder').addEventListener('click', () => {
+        if (!editingFolderId) return;
+        const fld = getFolderById(editingFolderId), fldId = editingFolderId;
+        showConfirm('Удалить папку?', `Папка «${fld ? fld.name : ''}» будет удалена, а заметки останутся в «Без папки».`, () => {
+          const now = Date.now();
+          notes.forEach(n => { if (n.folderId === fldId) { n.folderId = null; n.updatedAt = now; } });
+          deletedFolders[fldId] = now; folders = folders.filter(f => f.id !== fldId);
+          if (currentFilter === 'folder:' + fldId) currentFilter = 'all';
+          saveData(); closeFolderModal(); setFilter(currentFilter); showToast('Папка удалена');
+        }, true);
+      });
+      $('btn-close-move-folder').addEventListener('click', () => $('move-folder-modal').classList.add('hidden'));
+      $('btn-move-new-folder').addEventListener('click', () => openFolderModal(null));
+
+      $('btn-export-json').addEventListener('click', () => {
+        closeDrawer();
+        const payload = JSON.stringify({ version: 2, notes, folders }, null, 2);
+        downloadTextFile(`blnotes_backup_${new Date().toISOString().slice(0,10)}.json`, payload, 'application/json');
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(payload).catch(() => {});
+      });
+      $('btn-open-import').addEventListener('click', () => { closeDrawer(); pendingImportTxt = false; $('import-json-text').value = ''; $('import-modal').classList.remove('hidden'); });
+      $('btn-cancel-import').addEventListener('click', () => { pendingImportTxt = false; $('import-modal').classList.add('hidden'); });
+      $('btn-import-choose-file').addEventListener('click', () => $('input-import-json').click());
+      function applyImportedJsonText(rawText) {
+        const trimmed = (rawText || '').trim(); if (!trimmed) { showToast('Нет данных для импорта'); return; }
+        if (pendingImportTxt) {
+          const now = Date.now(), defaultFolderId = currentFilter.startsWith('folder:') ? currentFilter.slice(7) : null;
+          const html = trimmed.split(/\r?\n/).map(line => `<div>${line ? escapeHtml(line) : '<br>'}</div>`).join('');
+          notes.unshift({ id: 'txt_' + now + '_' + Math.random().toString(36).slice(2, 6), html, updatedAt: now, favorite: currentFilter === 'favorites', pinned: false, trashedAt: null, bg: 'theme', folderId: defaultFolderId, baseFontSize: 17, baseFontFamily: 'inherit' });
+          pendingImportTxt = false; saveData(); setFilter(currentFilter); $('import-modal').classList.add('hidden'); showToast('Заметка из .txt добавлена'); return;
+        }
+        try {
+          const parsed = JSON.parse(rawText); let importedNotes = null, importedFolders = null;
+          if (Array.isArray(parsed)) importedNotes = parsed;
+          else if (parsed && Array.isArray(parsed.notes)) { importedNotes = parsed.notes; if (Array.isArray(parsed.folders)) importedFolders = parsed.folders; }
+          if (!importedNotes) { showToast('Некорректный формат JSON'); return; }
+          const now = Date.now();
+          notes = normalizeNotes(importedNotes.map((item, i) => ({
+            ...item, id: item.id || ('imp_' + now + '_' + i),
+            html: typeof item.html === 'string' ? item.html : (typeof item.content === 'string' ? escapeHtml(item.content).replace(/\n/g, '<br>') : ''),
+            updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : now
+          })));
+          if (importedFolders) folders = normalizeFolders(importedFolders.map(f => ({ ...f, updatedAt: f.updatedAt || now })));
+          previewCache.clear(); saveData(); setFilter('all'); $('import-modal').classList.add('hidden'); showToast(`Загружено заметок: ${notes.length}`);
+        } catch (err) { showToast('Ошибка чтения JSON'); }
+      }
+      $('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        pendingImportTxt = file.name.toLowerCase().endsWith('.txt');
+        const r = new FileReader(); r.onload = (ev) => { $('import-json-text').value = ev.target.result || ''; }; r.readAsText(file); e.target.value = '';
+      });
+      $('import-json-text').addEventListener('input', () => { const v = $('import-json-text').value.trim(); if (v.startsWith('{') || v.startsWith('[')) pendingImportTxt = false; });
+      $('btn-apply-import').addEventListener('click', () => applyImportedJsonText($('import-json-text').value));
+
+      function handleBackAction(isAndroidHardware = false) {
+        if (!confirmModal.classList.contains('hidden')) { confirmModal.classList.add('hidden'); return true; }
+        if (!$('sync-modal').classList.contains('hidden')) { $('sync-modal').classList.add('hidden'); return true; }
+        if (!$('trash-note-modal').classList.contains('hidden')) { $('trash-note-modal').classList.add('hidden'); return true; }
+        if (!$('folder-modal').classList.contains('hidden')) { closeFolderModal(); return true; }
+        if (!$('move-folder-modal').classList.contains('hidden')) { $('move-folder-modal').classList.add('hidden'); return true; }
+        if (!$('import-modal').classList.contains('hidden')) { pendingImportTxt = false; $('import-modal').classList.add('hidden'); return true; }
+        if (!colorPopover.classList.contains('hidden')) { closeColorPopover(); return true; }
+        if (!moreDropdown.classList.contains('hidden')) { closeDropdowns(); return true; }
+        if (!drawerOverlay.classList.contains('hidden')) { closeDrawer(); return true; }
+        if (!editorScreen.classList.contains('hidden')) {
+          if (isEditing && isToolbarExpanded) { setToolbarExpanded(false); return true; }
+          closeEditor(); return true;
+        }
+        if (selectionMode) { exitSelectionMode(); return true; }
+        if (!headerSearch.classList.contains('hidden')) { closeSearch(); return true; }
+        if (currentFilter !== 'all') { setFilter('all'); return true; }
+        if (isAndroidHardware) {
+          const now = Date.now();
+          if (now - lastBackExitTs < 1800) { if (navigator.app && navigator.app.exitApp) navigator.app.exitApp(); }
+          else { lastBackExitTs = now; showToast('Нажмите «Назад» ещё раз для выхода'); }
+          return true;
+        }
+        return false;
+      }
+
+      window.addEventListener('keydown', (e) => { if (e.key === 'Escape') handleBackAction(false); });
+      document.addEventListener('deviceready', () => {
+        document.addEventListener('backbutton', (e) => { e.preventDefault(); handleBackAction(true); }, false);
+        document.addEventListener('pause', () => {
+          if (activeNoteId) { const cur = notes.find(n => n.id === activeNoteId); if (cur) { cur.html = getCleanEditorHtml(); cur.updatedAt = Date.now(); saveData(); } }
+          if (syncCfg.autoSync && syncCfg.hasUnsynced && navigator.onLine) syncWithServer(true);
+        }, false);
+      }, false);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          if (activeNoteId) { const cur = notes.find(n => n.id === activeNoteId); if (cur) { cur.html = getCleanEditorHtml(); cur.updatedAt = Date.now(); saveData(); } }
+          if (syncCfg.autoSync && syncCfg.hasUnsynced && navigator.onLine) syncWithServer(true);
+        }
+      });
+      window.addEventListener('online', () => { if (syncCfg.autoSync && syncCfg.hasUnsynced) syncWithServer(true); });
+
+      initPalettes();
+      loadData().then(() => {
+        setFilter('all');
+        if (syncCfg.autoSync && syncCfg.key && syncCfg.key.length >= 4 && navigator.onLine) syncWithServer(true);
+      });
+    })();
+  </script>
+</body>
+</html>

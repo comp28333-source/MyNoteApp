@@ -210,6 +210,69 @@
     #note-rich-editor .chk-text { flex: 1; min-width: 12px; display: inline-block; }
     #note-rich-editor .chk-done { text-decoration: line-through; opacity: 0.6; }
     #note-rich-editor a.note-link { color: #60a5fa; text-decoration: underline; cursor: pointer; word-break: break-all; }
+    .note-table-wrap {
+      margin: 10px 0; user-select: none; -webkit-user-select: none;
+      --tbl-bg: rgba(24, 28, 35, 1); --tbl-card: rgba(32, 38, 48, 1);
+      --tbl-head-bg: rgba(38, 45, 57, 1); --tbl-head-text: #eef2f7;
+      --tbl-col1-bg: rgba(38, 45, 57, 1); --tbl-col1-text: #eef2f7;
+      --tbl-cell-bg: rgba(25, 30, 38, 1); --tbl-cell-alt-bg: rgba(32, 38, 48, 1);
+      --tbl-cell-text: #eef2f7; --tbl-border: rgba(255, 255, 255, 0.09);
+      --tbl-shadow-l: var(--shadow-light, rgba(255, 255, 255, 0.06));
+      --tbl-shadow-d: var(--shadow-dark, rgba(0, 0, 0, 0.58));
+      --cell-radius: 10px; --cell-depth: 4px; --cell-pad: 8px; --border-width: 1px;
+      --head-font-size: 13px; --head-align: center; --head-weight: 800; --head-transform: uppercase;
+      --col1-font-size: 13px; --col1-align: center; --col1-weight: 800; --col1-transform: none;
+      --cell-font-size: 14px; --cell-align: center;
+    }
+    .nt-surface { background-color: var(--tbl-bg); background-size: cover; background-position: center; border-radius: calc(var(--radius, 12px) * 1.25); padding: 8px; border: 1px solid var(--divider-color); }
+    .nt-card { background: var(--tbl-card); border: 1px solid var(--border-subtle, rgba(255,255,255,0.06)); border-radius: calc(var(--radius, 12px) * 1.15); padding: 10px; box-shadow: calc(var(--shadow-depth, 5px) * -0.7) calc(var(--shadow-depth, 5px) * -0.7) var(--shadow-blur, 12px) var(--tbl-shadow-l), var(--shadow-depth, 5px) var(--shadow-depth, 5px) var(--shadow-blur, 12px) var(--tbl-shadow-d); transition: background-color 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+    .nt-card.no-frame { box-shadow: none; border-color: transparent; }
+    .nt-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .nt-bar-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+    .nt-title-inp { background: transparent; border: 1px solid transparent; border-radius: 7px; color: var(--tbl-head-text); font-family: inherit; font-size: 14px; font-weight: 800; letter-spacing: 0.4px; padding: 3px 6px; min-width: 80px; max-width: 190px; width: 100%; outline: none; }
+    .nt-title-inp:not([readonly]):focus { border-color: var(--fab-bg); background: var(--tbl-cell-bg); }
+    .nt-size-badge { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--tbl-head-bg); color: var(--fab-bg); border: 1px solid var(--tbl-border); white-space: nowrap; flex-shrink: 0; }
+    .nt-bar-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .nt-btn { background: var(--tbl-head-bg); color: var(--tbl-head-text); border: 1px solid var(--tbl-border); border-radius: 8px; font-family: inherit; font-size: 11px; font-weight: 700; padding: 5px 8px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; line-height: 1.1; }
+    .nt-btn:active { transform: scale(0.95); }
+    .nt-btn.accent { color: var(--fab-bg); }
+    .nt-btn.danger { color: var(--danger-red); }
+    .nt-scroll { width: 100%; overflow-x: auto; padding: 3px 1px; }
+    table.nt-grid { width: 100%; border-collapse: separate; border-spacing: 6px; min-width: 260px; }
+    .nt-cell-box { border-radius: var(--cell-radius); border: var(--border-width) solid var(--tbl-border); vertical-align: middle; transition: box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease; }
+    .vol-flat .nt-cell-box { box-shadow: none; }
+    .vol-raised .nt-cell-box { box-shadow: calc(var(--cell-depth) * -0.7) calc(var(--cell-depth) * -0.7) calc(var(--cell-depth) * 1.7) var(--tbl-shadow-l), var(--cell-depth) var(--cell-depth) calc(var(--cell-depth) * 1.9) var(--tbl-shadow-d); }
+    .vol-sunken .nt-cell-box { box-shadow: inset var(--cell-depth) var(--cell-depth) calc(var(--cell-depth) * 1.7) var(--tbl-shadow-d), inset calc(var(--cell-depth) * -0.65) calc(var(--cell-depth) * -0.65) calc(var(--cell-depth) * 1.4) var(--tbl-shadow-l); }
+    th.nt-cell-box { background: var(--tbl-head-bg); padding: 0; }
+    td.nt-cell-box { background: var(--tbl-cell-bg); padding: 0; }
+    .zebra-on tbody tr:nth-child(even) td.nt-cell-box:not(.col1-styled) { background: var(--tbl-cell-alt-bg); }
+    tbody td.col1-styled { background: var(--tbl-col1-bg); }
+    .nt-cell-box.selected-cell { border-color: var(--fab-bg); }
+    .nt-head-inp { width: 100%; background: transparent; border: none; outline: none; color: var(--tbl-head-text); font-family: inherit; font-size: var(--head-font-size); font-weight: var(--head-weight); text-align: var(--head-align); text-transform: var(--head-transform); padding: var(--cell-pad); min-width: 68px; }
+    .nt-cell-ta { width: 100%; background: transparent; border: none; outline: none; resize: none; overflow: hidden; color: var(--tbl-cell-text); font-family: inherit; font-size: var(--cell-font-size); font-weight: 600; line-height: 1.35; text-align: var(--cell-align); padding: var(--cell-pad); min-width: 68px; min-height: 34px; display: block; }
+    td.col1-styled .nt-cell-ta { color: var(--tbl-col1-text); font-size: var(--col1-font-size); font-weight: var(--col1-weight); text-align: var(--col1-align); text-transform: var(--col1-transform); }
+    .note-table-wrap.is-view .nt-edit-only { display: none !important; }
+    .modal-card.wide { max-width: 470px; max-height: 88dvh; overflow-y: auto; }
+    .set-group { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--divider-color); }
+    .set-section-title { font-size: 11.5px; font-weight: 800; color: var(--fab-bg); text-transform: uppercase; letter-spacing: 0.6px; }
+    .set-label { font-size: 11px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; }
+    .seg-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .seg-btn { padding: 8px 6px; font-size: 12px; font-weight: 700; border-radius: 9px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); cursor: pointer; }
+    .seg-btn.active { border-color: var(--fab-bg); color: var(--fab-bg); background: color-mix(in srgb, var(--fab-bg) 16%, transparent); }
+    .color-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 460px) { .color-grid-2 { grid-template-columns: 1fr; } }
+    .color-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--divider-color); font-size: 11.5px; font-weight: 600; color: var(--text-primary); }
+    .color-item-ctrl { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .tcol-hex { width: 70px; padding: 4px 5px; border-radius: 6px; border: 1px solid var(--divider-color); background: var(--bg-black); color: var(--text-primary); font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; font-weight: 600; text-transform: uppercase; outline: none; user-select: text; }
+    .tcol-hex:focus { border-color: var(--fab-bg); }
+    .color-item input[type="color"] { width: 28px; height: 26px; border: none; border-radius: 6px; background: transparent; padding: 0; cursor: pointer; }
+    .set-range { width: 100%; accent-color: var(--fab-bg); cursor: pointer; }
+    .tbl-dim-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tbl-dim-box { display: flex; flex-direction: column; gap: 6px; }
+    .tbl-stepper { display: flex; align-items: center; gap: 6px; }
+    .tbl-step-btn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-size: 16px; font-weight: 700; cursor: pointer; }
+    .tbl-presets { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tbl-preset-chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--divider-color); background: var(--input-bg); color: var(--text-primary); font-size: 12px; font-weight: 700; cursor: pointer; }
     .view-floating-pill { position: fixed; left: 16px; bottom: 20px; background-color: var(--surface, #262838); border: 1px solid var(--divider-color); border-radius: calc(var(--radius, 12px) * 1.4); padding: 6px; display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 20px var(--shadow-dark, rgba(0,0,0,0.4)); z-index: 35; }
     @media (min-width: 960px) { .view-floating-pill { position: absolute; } }
     .pill-action-btn { width: 44px; height: 44px; padding: 0; border-radius: calc(var(--radius, 12px) * 1.05); border: none; background-color: var(--fab-bg); color: var(--fab-icon); display: flex; align-items: center; justify-content: center; cursor: pointer; }
@@ -421,6 +484,7 @@
           <button type="button" id="btn-fmt-checklist" class="fmt-btn" title="Добавить чек-лист">☑</button>
           <button type="button" class="fmt-btn" data-cmd="insertUnorderedList" title="Маркированный список">•</button>
           <button type="button" class="fmt-btn" data-cmd="insertOrderedList" title="Нумерованный список">1.</button>
+          <button type="button" id="btn-fmt-table" class="fmt-btn" title="Вставить таблицу">⊞</button>
           <button type="button" id="btn-fmt-code" class="fmt-btn" title="Код">&lt;/&gt;</button>
           <div class="toolbar-sep"></div>
           <button type="button" class="fmt-btn" data-cmd="justifyLeft" title="По левому краю">⫷</button>
@@ -475,7 +539,7 @@
         </button>
       </div>
     </section>
-    
+
     <div id="drawer-overlay" class="drawer-overlay hidden">
       <div id="drawer-backdrop" class="drawer-backdrop"></div>
       <aside id="drawer-panel" class="drawer-panel">
@@ -549,6 +613,173 @@
         </nav>
       </aside>
     </div>
+    <div id="table-create-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-title">Вставить таблицу</div>
+        <input id="inp-new-tbl-title" data-no-autosave class="modal-field" type="text" value="ТАБЛИЦА" placeholder="Название таблицы" />
+        <div class="tbl-presets" id="tbl-size-presets">
+          <button type="button" class="tbl-preset-chip" data-r="2" data-c="2">2 × 2</button>
+          <button type="button" class="tbl-preset-chip" data-r="3" data-c="3">3 × 3</button>
+          <button type="button" class="tbl-preset-chip" data-r="4" data-c="4">4 × 4</button>
+          <button type="button" class="tbl-preset-chip" data-r="5" data-c="3">5 × 3</button>
+          <button type="button" class="tbl-preset-chip" data-r="6" data-c="4">6 × 4</button>
+        </div>
+        <div class="tbl-dim-row">
+          <div class="tbl-dim-box">
+            <div class="set-label"><span>Строк</span></div>
+            <div class="tbl-stepper">
+              <button type="button" class="tbl-step-btn" id="btn-tbl-r-dec">−</button>
+              <input id="inp-new-tbl-rows" data-no-autosave class="modal-field" type="number" min="1" max="50" value="4" style="text-align:center;" />
+              <button type="button" class="tbl-step-btn" id="btn-tbl-r-inc">+</button>
+            </div>
+          </div>
+          <div class="tbl-dim-box">
+            <div class="set-label"><span>Столбцов</span></div>
+            <div class="tbl-stepper">
+              <button type="button" class="tbl-step-btn" id="btn-tbl-c-dec">−</button>
+              <input id="inp-new-tbl-cols" data-no-autosave class="modal-field" type="number" min="1" max="20" value="4" style="text-align:center;" />
+              <button type="button" class="tbl-step-btn" id="btn-tbl-c-inc">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-cancel-create-tbl" class="modal-btn modal-btn-cancel">Отмена</button>
+          <button id="btn-confirm-create-tbl" class="modal-btn modal-btn-confirm">Создать</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="table-settings-modal" class="modal-overlay hidden">
+      <div class="modal-card wide">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <div class="modal-title">Настройки таблицы</div>
+          <button type="button" id="btn-close-tbl-settings" class="modal-btn modal-btn-cancel" style="padding:5px 10px;">✕</button>
+        </div>
+
+        <div class="set-group" style="border-top:none; padding-top:0;">
+          <div class="set-section-title">Объём клеток и геометрия</div>
+          <div class="seg-3">
+            <button type="button" class="seg-btn" data-tvol="flat">Плоские</button>
+            <button type="button" class="seg-btn" data-tvol="raised">Выпуклые</button>
+            <button type="button" class="seg-btn" data-tvol="sunken">Впуклые</button>
+          </div>
+          <div class="set-label"><span>ГЛУБИНА ОБЪЁМА</span><span id="lbl-tbl-depth">4PX</span></div>
+          <input type="range" id="rng-tbl-depth" data-no-autosave class="set-range" min="0" max="12" step="1" />
+
+          <div class="set-label"><span>СКРУГЛЕНИЕ КЛЕТОК</span><span id="lbl-tbl-radius">10PX</span></div>
+          <input type="range" id="rng-tbl-radius" data-no-autosave class="set-range" min="0" max="20" step="1" />
+
+          <div class="set-label"><span>ВНУТРЕННИЙ ОТСТУП</span><span id="lbl-tbl-pad">8PX</span></div>
+          <input type="range" id="rng-tbl-pad" data-no-autosave class="set-range" min="4" max="18" step="1" />
+
+          <div class="set-label"><span>ТОЛЩИНА РАМКИ</span><span id="lbl-tbl-bw">1PX</span></div>
+          <input type="range" id="rng-tbl-bw" data-no-autosave class="set-range" min="0" max="3" step="1" />
+        </div>
+
+        <div class="set-group">
+          <div class="set-section-title">Прозрачность и фон таблицы</div>
+          <div class="set-label"><span>ПРОЗРАЧНОСТЬ РАМКИ ТАБЛИЦЫ</span><span id="lbl-tbl-card-op">100%</span></div>
+          <input type="range" id="rng-tbl-card-op" data-no-autosave class="set-range" min="0" max="100" step="5" />
+
+          <div class="set-label"><span>ПРОЗРАЧНОСТЬ КЛЕТОК И ШАПКИ</span><span id="lbl-tbl-cells-op">100%</span></div>
+          <input type="range" id="rng-tbl-cells-op" data-no-autosave class="set-range" min="10" max="100" step="5" />
+
+          <div class="set-label"><span>ПРОЗРАЧНОСТЬ ФОНА БЛОКА</span><span id="lbl-tbl-bg-op">100%</span></div>
+          <input type="range" id="rng-tbl-bg-op" data-no-autosave class="set-range" min="0" max="100" step="5" />
+
+          <div class="color-grid-2" style="margin-top:2px;">
+            <button type="button" class="modal-btn modal-btn-cancel" id="btn-tbl-upload-bg-img">🖼 Картинка на фон</button>
+            <button type="button" class="modal-btn modal-btn-danger" id="btn-tbl-clear-bg-img">Убрать картинку</button>
+            <input type="file" id="file-tbl-bg-img" data-no-autosave accept="image/*" class="hidden" />
+          </div>
+        </div>
+
+        <div class="set-group">
+          <div class="set-section-title">Верхняя строка (Шапка)</div>
+          <div class="set-label"><span>РАЗМЕР ТЕКСТА ШАПКИ</span><span id="lbl-tbl-head-fs">13PX</span></div>
+          <input type="range" id="rng-tbl-head-fs" data-no-autosave class="set-range" min="10" max="24" step="1" />
+
+          <div class="set-label"><span>ВЫРАВНИВАНИЕ ШАПКИ</span></div>
+          <div class="seg-3">
+            <button type="button" class="seg-btn" data-thead-align="left">Слева</button>
+            <button type="button" class="seg-btn" data-thead-align="center">Центр</button>
+            <button type="button" class="seg-btn" data-thead-align="right">Справа</button>
+          </div>
+          <div class="color-grid-2">
+            <label class="modal-check"><input type="checkbox" id="chk-tbl-head-bold" data-no-autosave /><span>Жирный текст</span></label>
+            <label class="modal-check"><input type="checkbox" id="chk-tbl-head-caps" data-no-autosave /><span>Заглавные (CAPS)</span></label>
+          </div>
+        </div>
+
+        <div class="set-group">
+          <div class="set-section-title">Первый столбец</div>
+          <label class="modal-check">
+            <input type="checkbox" id="chk-tbl-col1-styled" data-no-autosave />
+            <span>Настраивать 1-й столбец отдельно (как шапку)</span>
+          </label>
+          <div id="tbl-col1-controls-wrap" style="display:flex; flex-direction:column; gap:8px;">
+            <div class="set-label"><span>РАЗМЕР ТЕКСТА 1-ГО СТОЛБЦА</span><span id="lbl-tbl-col1-fs">13PX</span></div>
+            <input type="range" id="rng-tbl-col1-fs" data-no-autosave class="set-range" min="10" max="24" step="1" />
+
+            <div class="set-label"><span>ВЫРАВНИВАНИЕ 1-ГО СТОЛБЦА</span></div>
+            <div class="seg-3">
+              <button type="button" class="seg-btn" data-tcol1-align="left">Слева</button>
+              <button type="button" class="seg-btn" data-tcol1-align="center">Центр</button>
+              <button type="button" class="seg-btn" data-tcol1-align="right">Справа</button>
+            </div>
+            <div class="color-grid-2">
+              <label class="modal-check"><input type="checkbox" id="chk-tbl-col1-bold" data-no-autosave /><span>Жирный текст</span></label>
+              <label class="modal-check"><input type="checkbox" id="chk-tbl-col1-caps" data-no-autosave /><span>Заглавные (CAPS)</span></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-group">
+          <div class="set-section-title">Остальные клетки</div>
+          <div class="set-label"><span>РАЗМЕР ТЕКСТА КЛЕТОК</span><span id="lbl-tbl-cell-fs">14PX</span></div>
+          <input type="range" id="rng-tbl-cell-fs" data-no-autosave class="set-range" min="10" max="24" step="1" />
+
+          <div class="set-label"><span>ВЫРАВНИВАНИЕ КЛЕТОК</span></div>
+          <div class="seg-3">
+            <button type="button" class="seg-btn" data-talign="left">Слева</button>
+            <button type="button" class="seg-btn" data-talign="center">Центр</button>
+            <button type="button" class="seg-btn" data-talign="right">Справа</button>
+          </div>
+        </div>
+
+        <div class="set-group">
+          <div class="set-section-title">Отдельная настройка цветов (палитра или HEX)</div>
+          <label class="modal-check">
+            <input type="checkbox" id="chk-tbl-use-menu-colors" data-no-autosave />
+            <span>Использовать цвета темы меню</span>
+          </label>
+          <div class="color-grid-2" id="tbl-custom-colors-grid">
+            <div class="color-item"><span>Фон таблицы</span><div class="color-item-ctrl"><input type="text" id="tcol-bg-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#181C23" /><input type="color" id="tcol-bg" data-no-autosave /></div></div>
+            <div class="color-item"><span>Рамка таблицы</span><div class="color-item-ctrl"><input type="text" id="tcol-card-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#202630" /><input type="color" id="tcol-card" data-no-autosave /></div></div>
+            <div class="color-item"><span>Фон шапки</span><div class="color-item-ctrl"><input type="text" id="tcol-head-bg-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#262D39" /><input type="color" id="tcol-head-bg" data-no-autosave /></div></div>
+            <div class="color-item"><span>Текст шапки</span><div class="color-item-ctrl"><input type="text" id="tcol-head-text-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#EEF2F7" /><input type="color" id="tcol-head-text" data-no-autosave /></div></div>
+            <div class="color-item"><span>Фон 1-го стб.</span><div class="color-item-ctrl"><input type="text" id="tcol-col1-bg-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#262D39" /><input type="color" id="tcol-col1-bg" data-no-autosave /></div></div>
+            <div class="color-item"><span>Текст 1-го стб.</span><div class="color-item-ctrl"><input type="text" id="tcol-col1-text-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#EEF2F7" /><input type="color" id="tcol-col1-text" data-no-autosave /></div></div>
+            <div class="color-item"><span>Фон клеток</span><div class="color-item-ctrl"><input type="text" id="tcol-cell-bg-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#181C23" /><input type="color" id="tcol-cell-bg" data-no-autosave /></div></div>
+            <div class="color-item"><span>Текст клеток</span><div class="color-item-ctrl"><input type="text" id="tcol-cell-text-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#EEF2F7" /><input type="color" id="tcol-cell-text" data-no-autosave /></div></div>
+            <div class="color-item"><span>Чётн. строка</span><div class="color-item-ctrl"><input type="text" id="tcol-cell-alt-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#202630" /><input type="color" id="tcol-cell-alt" data-no-autosave /></div></div>
+            <div class="color-item"><span>Цвет сетки</span><div class="color-item-ctrl"><input type="text" id="tcol-border-hex" data-no-autosave class="tcol-hex" maxlength="7" placeholder="#3B4557" /><input type="color" id="tcol-border" data-no-autosave /></div></div>
+          </div>
+          <label class="modal-check">
+            <input type="checkbox" id="chk-tbl-zebra" data-no-autosave />
+            <span>Чередование строк (зебра)</span>
+          </label>
+        </div>
+
+        <div class="modal-actions" style="justify-content:space-between;">
+          <button type="button" id="btn-tbl-clear-cells" class="modal-btn modal-btn-danger">Очистить клетки</button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="btn-tbl-reset-style" class="modal-btn modal-btn-cancel">Сброс</button>
+            <button type="button" id="btn-tbl-done-settings" class="modal-btn modal-btn-confirm">Готово</button>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div id="folder-modal" class="modal-overlay hidden">
       <div class="modal-card">
@@ -605,8 +836,8 @@
       <div class="modal-card">
         <div class="modal-title">Настройки синхронизации</div>
         <div style="font-size:12px; color:var(--text-secondary);">Укажите адрес сервера и общий ключ (одинаковый на всех ваших устройствах).</div>
-        <input id="inp-sync-url" data-no-autosave class="modal-field" type="url" placeholder="https://blik.lol/notes_sync.php" />
-        <input id="inp-sync-key" data-no-autosave class="modal-field" type="text" placeholder="Ключ комнаты (минимум 4 символа)" />
+        <input id="inp-sync-url" data-no-autosave class="modal-field" type="url" autocomplete="off" placeholder="https://blik.lol/notes_sync.php" />
+        <input id="inp-sync-key" data-no-autosave class="modal-field" type="text" autocomplete="off" placeholder="Ключ комнаты (минимум 4 символа)" />
         <label class="modal-check">
           <input id="chk-sync-auto" data-no-autosave type="checkbox" />
           <span>Авто-синхронизация (старт, сеть, фон)</span>
@@ -632,11 +863,10 @@
     <div id="toast" class="toast">Сообщение</div>
   </div>
   <script src="cordova.js"></script>
-  
+
   <script>
     (function() {
       'use strict';
-
       const STORAGE_KEY = 'android_dark_notepad_richtext_v3';
       const FOLDERS_STORAGE_KEY = 'android_dark_notepad_folders_v1';
       const DEL_NOTES_KEY = 'android_dark_notepad_del_notes_v1';
@@ -660,6 +890,14 @@
       const FOLDER_COLORS = ['#007AFF','#22C55E','#F59E0B','#EF4444','#A855F7','#06B6D4','#EC4899','#F97316','#84CC16','#64748B'];
       const FONT_SIZES = [12, 14, 16, 17, 20, 24, 28, 34, 42];
 
+      const DEFAULT_TABLE_STYLE = {
+        volume: 'raised', depth: 4, radius: 10, pad: 8, borderWidth: 1,
+        cardOpacity: 100, cellsOpacity: 100, bgOpacity: 100, bgImage: '',
+        headFontSize: 13, headAlign: 'center', headBold: true, headCaps: true,
+        col1Styled: true, col1FontSize: 13, col1Align: 'center', col1Bold: true, col1Caps: false,
+        cellFontSize: 14, align: 'center', zebra: false, useMenuColors: true, colors: null
+      };
+
       let notes = [];
       let folders = [];
       let deletedNotes = {};
@@ -669,7 +907,6 @@
 
       let idbHandle = null;
       const previewCache = new Map();
-
       let activeNoteId = null;
       let trashedModalNoteId = null;
       let isEditing = false;
@@ -689,6 +926,8 @@
       let selectionMode = false;
       const selectedIds = new Set();
       let lastBackExitTs = 0;
+      let activeTableWrap = null;
+      const tableSelectionMap = new WeakMap();
 
       const $ = (id) => document.getElementById(id);
       const listScreen = $('list-screen'), editorScreen = $('editor-screen');
@@ -710,7 +949,7 @@
       const viewFloatingPill = $('view-floating-pill'), btnPillShare = $('btn-pill-share'), btnPillEdit = $('btn-pill-edit');
       const richToolbar = $('rich-toolbar'), selectFontFamily = $('select-font-family'), selectFontSize = $('select-font-size');
       const btnFontDec = $('btn-font-dec'), btnFontInc = $('btn-font-inc');
-      const btnFmtCode = $('btn-fmt-code'), btnFmtChecklist = $('btn-fmt-checklist'), btnFmtClear = $('btn-fmt-clear');
+      const btnFmtCode = $('btn-fmt-code'), btnFmtChecklist = $('btn-fmt-checklist'), btnFmtClear = $('btn-fmt-clear'), btnFmtTable = $('btn-fmt-table');
       const colorPopover = $('color-popover'), colorPopoverTitle = $('color-popover-title'), colorPopoverGrid = $('color-popover-grid');
       const drawerOverlay = $('drawer-overlay'), drawerBackdrop = $('drawer-backdrop'), drawerPanel = $('drawer-panel');
       const drawerCount = $('drawer-count'), drawerTrashCount = $('drawer-trash-count'), drawerFoldersList = $('drawer-folders-list');
@@ -724,35 +963,102 @@
       }
       function escapeHtml(str) { const div = document.createElement('div'); div.textContent = str; return div.innerHTML; }
 
-      function htmlToPlainText(html) {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = (html || '').replace(/<\/div>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<\/li>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
-        return (tmp.textContent || tmp.innerText || '').trim();
+      const _colorCtx = document.createElement('canvas').getContext('2d');
+      function toHexColor(color, fallback = '#202630') {
+        if (!color) return fallback;
+        const s = String(color).trim();
+        if (/^#[0-9a-f]{6}$/i.test(s)) return s;
+        try {
+          _colorCtx.fillStyle = '#000000';
+          _colorCtx.fillStyle = s;
+          if (/^#[0-9a-f]{6}$/i.test(_colorCtx.fillStyle)) return _colorCtx.fillStyle;
+        } catch (e) {}
+        return fallback;
+      }
+      function normalizeHexInput(raw, allowShort = false) {
+        let s = String(raw || '').trim().replace(/[^0-9a-f#]/gi, '');
+        if (!s) return null;
+        if (!s.startsWith('#')) s = '#' + s;
+        if (/^#[0-9a-f]{6}$/i.test(s)) return s.toLowerCase();
+        if (allowShort && /^#[0-9a-f]{3}$/i.test(s)) {
+          return ('#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3]).toLowerCase();
+        }
+        return null;
+      }
+      function hexToRgba(hex, pct = 100) {
+        const clean = toHexColor(hex, '#202630').slice(1);
+        const r = parseInt(clean.slice(0, 2), 16) || 0;
+        const g = parseInt(clean.slice(2, 4), 16) || 0;
+        const b = parseInt(clean.slice(4, 6), 16) || 0;
+        const a = Math.max(0, Math.min(1, pct / 100));
+        return `rgba(${r}, ${g}, ${b}, ${a})`;
+      }
+      function getTableMenuColors() {
+        const cs = getComputedStyle(document.documentElement);
+        const v = (n, fb) => cs.getPropertyValue(n).trim() || fb;
+        const bgHex = toHexColor(v('--bg-black', v('--bg', '#181c23')), '#181c23');
+        const surfHex = toHexColor(v('--surface-elevated', v('--surface', '#202630')), '#202630');
+        const altHex = toHexColor(v('--surface-toolbar', v('--surface-alt', '#262d39')), '#262d39');
+        const txtHex = toHexColor(v('--text-primary', v('--text', '#eef2f7')), '#eef2f7');
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        return {
+          bg: bgHex, card: surfHex, headBg: altHex, headText: txtHex,
+          col1Bg: altHex, col1Text: txtHex, cellBg: isLight ? '#f4f6fa' : bgHex,
+          cellAlt: surfHex, cellText: txtHex, border: isLight ? '#cbd5e1' : '#3b4557'
+        };
+      }
+      function parseTableModelFromWrap(wrap) {
+        try {
+          const raw = wrap.getAttribute('data-tbl');
+          if (!raw) return null;
+          const p = JSON.parse(raw);
+          const headers = Array.isArray(p.headers) && p.headers.length ? p.headers.map(x => String(x ?? '')) : ['СТОЛБЕЦ 1'];
+          const rows = Array.isArray(p.rows) && p.rows.length
+            ? p.rows.map(r => headers.map((_, i) => String((Array.isArray(r) ? r[i] : '') ?? '')))
+            : [headers.map(() => '')];
+          return { title: typeof p.title === 'string' ? p.title : 'ТАБЛИЦА', headers, rows, style: { ...DEFAULT_TABLE_STYLE, ...(p.style || {}) } };
+        } catch (e) { return null; }
+      }
+      function tableToPlainLines(tbl) {
+        if (!tbl) return '';
+        const out = [];
+        if (tbl.title) out.push(`[${tbl.title}]`);
+        out.push(tbl.headers.join(' | '));
+        tbl.rows.forEach(r => out.push(r.join(' | ')));
+        return out.join('\n');
       }
 
+      function htmlToPlainText(html) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = html || '';
+        tmp.querySelectorAll('.note-table-wrap').forEach(w => {
+          const txt = tableToPlainLines(parseTableModelFromWrap(w));
+          w.replaceWith(document.createTextNode(txt ? ('\n' + txt + '\n') : ''));
+        });
+        const norm = tmp.innerHTML.replace(/<\/div>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<\/li>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
+        const box = document.createElement('div'); box.innerHTML = norm;
+        return (box.textContent || box.innerText || '').trim();
+      }
       function htmlToTxtExport(html) {
         const tmp = document.createElement('div');
         tmp.innerHTML = html || '';
+        tmp.querySelectorAll('.note-table-wrap').forEach(w => {
+          const txt = tableToPlainLines(parseTableModelFromWrap(w));
+          w.replaceWith(document.createTextNode(txt ? ('\n' + txt + '\n') : ''));
+        });
         tmp.querySelectorAll('.chk-item').forEach(item => {
           const chk = item.querySelector('.chk-box');
           const prefix = (chk && (chk.checked || chk.hasAttribute('checked'))) ? '[x] ' : '[ ] ';
           if (chk) chk.replaceWith(document.createTextNode(prefix));
         });
-        const normalized = tmp.innerHTML
-          .replace(/<\/div>/gi, '\n')
-          .replace(/<\/p>/gi, '\n')
-          .replace(/<\/li>/gi, '\n')
-          .replace(/<br\s*\/?>/gi, '\n');
-        const box = document.createElement('div');
-        box.innerHTML = normalized;
+        const normalized = tmp.innerHTML.replace(/<\/div>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<\/li>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
+        const box = document.createElement('div'); box.innerHTML = normalized;
         return (box.textContent || box.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
       }
-
       function getFirstLinePreview(html) {
         const lines = htmlToPlainText(html).split('\n').map(l => l.trim()).filter(Boolean);
         return lines.length > 0 ? lines[0] : 'Пустая заметка';
       }
-
       function buildSanitizedInlineClone(node) {
         const tag = node.tagName ? node.tagName.toUpperCase() : '';
         let clone;
@@ -782,7 +1088,6 @@
         if (node.classList && node.classList.contains('chk-done')) clone.classList.add('chk-done');
         return clone;
       }
-
       function getCachedNoteMeta(note) {
         const key = note.id + '|' + note.updatedAt;
         const cached = previewCache.get(key);
@@ -795,27 +1100,36 @@
         let chkDone = 0;
         chks.forEach(c => { if (c.checked || c.hasAttribute('checked')) chkDone++; });
 
+        const tableSearchParts = [];
+        tmp.querySelectorAll('.note-table-wrap').forEach(w => {
+          const tbl = parseTableModelFromWrap(w);
+          if (tbl) {
+            tableSearchParts.push(tbl.title, ...tbl.headers);
+            tbl.rows.forEach(r => tableSearchParts.push(...r));
+          }
+        });
+
         const BLOCK_TAGS = new Set(['DIV','P','LI','H1','H2','H3','H4','H5','H6','PRE','BLOCKQUOTE','TR']);
         const CONTAINER_TAGS = new Set(['UL','OL','TABLE','TBODY','THEAD','SECTION','ARTICLE']);
         const SKIP_TAGS = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','NOSCRIPT','SVG']);
 
-        let lineFrag = document.createDocumentFragment();
-        let hasContent = false;
-        let done = false;
-        let textAlign = null;
-
+        let lineFrag = document.createDocumentFragment(), hasContent = false, done = false, textAlign = null;
         function walk(node, targetParent) {
           if (done) return;
           if (node.nodeType === Node.TEXT_NODE) {
-            const raw = node.textContent || '';
-            const nlIdx = raw.indexOf('\n');
-            const chunk = nlIdx !== -1 ? raw.slice(0, nlIdx) : raw;
+            const raw = node.textContent || '', nlIdx = raw.indexOf('\n'), chunk = nlIdx !== -1 ? raw.slice(0, nlIdx) : raw;
             if (chunk.trim().length > 0) { hasContent = true; targetParent.appendChild(document.createTextNode(chunk)); }
             else if (hasContent && chunk.length > 0) targetParent.appendChild(document.createTextNode(chunk));
             if (nlIdx !== -1 && hasContent) done = true;
             return;
           }
           if (node.nodeType !== Node.ELEMENT_NODE) return;
+          if (node.classList && node.classList.contains('note-table-wrap')) {
+            if (hasContent) { done = true; return; }
+            const tbl = parseTableModelFromWrap(node);
+            targetParent.appendChild(document.createTextNode(tbl ? `📊 ${tbl.title || 'Таблица'} (${tbl.rows.length}×${tbl.headers.length})` : '📊 Таблица'));
+            hasContent = true; done = true; return;
+          }
           const tag = node.tagName.toUpperCase();
           if (SKIP_TAGS.has(tag)) return;
           if (tag === 'BR') { if (hasContent) done = true; else lineFrag = document.createDocumentFragment(); return; }
@@ -848,25 +1162,16 @@
         }
 
         for (const ch of Array.from(tmp.childNodes)) { walk(ch, lineFrag); if (done) break; }
-        const holder = document.createElement('div');
-        holder.appendChild(lineFrag);
-        const plainLower = (tmp.textContent || tmp.innerText || '').toLowerCase();
+        const holder = document.createElement('div'); holder.appendChild(lineFrag);
+        tmp.querySelectorAll('.note-table-wrap').forEach(w => w.remove());
+        const plainLower = ((tmp.textContent || tmp.innerText || '') + ' ' + tableSearchParts.join(' ')).toLowerCase();
         const firstLineText = (holder.textContent || '').trim().toLowerCase();
 
-        const meta = {
-          previewHtml: holder.innerHTML,
-          isEmpty: !hasContent,
-          textAlign,
-          plainLower,
-          firstLineText,
-          chkTotal: chks.length,
-          chkDone
-        };
+        const meta = { previewHtml: holder.innerHTML, isEmpty: !hasContent, textAlign, plainLower, firstLineText, chkTotal: chks.length, chkDone };
         if (previewCache.size > 1200) previewCache.clear();
         previewCache.set(key, meta);
         return meta;
       }
-      
       function normalizeNotes(arr) {
         return (arr || []).map((n, i) => ({
           id: n.id || ('note_' + Date.now() + '_' + i),
@@ -891,10 +1196,7 @@
           if (!window.indexedDB) return resolve(null);
           try {
             const req = indexedDB.open(IDB_NAME, 1);
-            req.onupgradeneeded = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
-            };
+            req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE); };
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => resolve(null);
           } catch (e) { resolve(null); }
@@ -996,6 +1298,7 @@
         iconViewGrid.classList.toggle('hidden', uiPrefs.viewMode === 'grid');
         iconViewList.classList.toggle('hidden', uiPrefs.viewMode !== 'grid');
         document.querySelectorAll('.theme-chip').forEach(ch => ch.classList.toggle('active', ch.dataset.theme === (uiPrefs.theme || 'dark')));
+        refreshAllTableStyles();
       }
       function updateDrawerSyncStatus() {
         const el = $('drawer-sync-status');
@@ -1080,7 +1383,7 @@
             else {
               noteRichEditor.innerHTML = active.html || ''; applyNoteBackground(active.bg || 'theme');
               updatePinIcon(active.pinned); updateStarIcon(active.favorite); updateEditorFolderMeta(active);
-              updateEditorStats(); bindChecklistListeners(); linkifyViewMode();
+              hydrateNoteTables(); updateEditorStats(); bindChecklistListeners(); linkifyViewMode();
             }
           }
           syncCfg.lastSyncAt = Date.now(); syncCfg.hasUnsynced = false;
@@ -1092,7 +1395,6 @@
           isSyncRunning = false; btnSyncNow.classList.remove('syncing');
         }
       }
-
       function setFilter(filterKey) {
         currentFilter = filterKey;
         if (filterKey === 'all') appTitle.textContent = 'Все заметки';
@@ -1296,7 +1598,280 @@
         else if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) word = 'заметки';
         drawerCount.textContent = `${n} ${word}`;
       }
-      
+      function autoResizeTableTA(ta) {
+        ta.style.height = 'auto';
+        ta.style.height = Math.max(34, ta.scrollHeight) + 'px';
+      }
+
+      function applyTableStylesToWrap(wrap, tbl) {
+        if (!wrap || !tbl) return;
+        const st = { ...DEFAULT_TABLE_STYLE, ...(tbl.style || {}) };
+        const mc = getTableMenuColors();
+        const cols = (!st.useMenuColors && st.colors) ? { ...mc, ...st.colors } : mc;
+        const cardOp = st.cardOpacity ?? 100;
+        const cellsOp = st.cellsOpacity ?? 100;
+        const bgOp = st.bgOpacity ?? 100;
+        const bgRgba = hexToRgba(cols.bg, bgOp);
+
+        wrap.style.setProperty('--tbl-bg', bgRgba);
+        wrap.style.setProperty('--tbl-card', hexToRgba(cols.card, cardOp));
+        wrap.style.setProperty('--tbl-head-bg', hexToRgba(cols.headBg, cellsOp));
+        wrap.style.setProperty('--tbl-head-text', cols.headText);
+        wrap.style.setProperty('--tbl-col1-bg', hexToRgba(cols.col1Bg, cellsOp));
+        wrap.style.setProperty('--tbl-col1-text', cols.col1Text);
+        wrap.style.setProperty('--tbl-cell-bg', hexToRgba(cols.cellBg, cellsOp));
+        wrap.style.setProperty('--tbl-cell-alt-bg', hexToRgba(cols.cellAlt, cellsOp));
+        wrap.style.setProperty('--tbl-cell-text', cols.cellText);
+        wrap.style.setProperty('--tbl-border', st.useMenuColors ? 'var(--divider-color, rgba(255,255,255,0.09))' : cols.border);
+
+        wrap.style.setProperty('--cell-radius', st.radius + 'px');
+        wrap.style.setProperty('--cell-depth', st.depth + 'px');
+        wrap.style.setProperty('--cell-pad', st.pad + 'px');
+        wrap.style.setProperty('--border-width', st.borderWidth + 'px');
+
+        wrap.style.setProperty('--head-font-size', st.headFontSize + 'px');
+        wrap.style.setProperty('--head-align', st.headAlign || 'center');
+        wrap.style.setProperty('--head-weight', st.headBold ? '800' : '600');
+        wrap.style.setProperty('--head-transform', st.headCaps ? 'uppercase' : 'none');
+
+        wrap.style.setProperty('--col1-font-size', st.col1FontSize + 'px');
+        wrap.style.setProperty('--col1-align', st.col1Align || 'center');
+        wrap.style.setProperty('--col1-weight', st.col1Bold ? '800' : '600');
+        wrap.style.setProperty('--col1-transform', st.col1Caps ? 'uppercase' : 'none');
+
+        wrap.style.setProperty('--cell-font-size', st.cellFontSize + 'px');
+        wrap.style.setProperty('--cell-align', st.align || 'center');
+
+        const surface = wrap.querySelector('.nt-surface');
+        if (surface) surface.style.backgroundImage = st.bgImage ? `linear-gradient(${bgRgba}, ${bgRgba}), url("${st.bgImage}")` : 'none';
+        const card = wrap.querySelector('.nt-card');
+        if (card) card.classList.toggle('no-frame', cardOp === 0);
+
+        const grid = wrap.querySelector('.nt-grid');
+        if (grid) {
+          grid.classList.remove('vol-flat', 'vol-raised', 'vol-sunken', 'zebra-on');
+          grid.classList.add('vol-' + (st.volume || 'raised'));
+          if (st.zebra) grid.classList.add('zebra-on');
+        }
+        wrap.querySelectorAll('tbody tr').forEach(tr => { if (tr.cells[0]) tr.cells[0].classList.toggle('col1-styled', !!st.col1Styled); });
+      }
+
+      function saveWrapTableModel(wrap, tbl, triggerNoteSave = true) {
+        wrap.setAttribute('data-tbl', JSON.stringify(tbl));
+        if (triggerNoteSave) scheduleAutoSave();
+      }
+
+      function highlightWrapSelection(wrap) {
+        const sel = tableSelectionMap.get(wrap) || { type: null, r: -1, c: -1 };
+        wrap.querySelectorAll('.nt-cell-box').forEach(el => el.classList.remove('selected-cell'));
+        const thead = wrap.querySelector('thead'), tbody = wrap.querySelector('tbody');
+        if (sel.c >= 0 && sel.type === 'head' && thead && thead.rows[0]?.cells[sel.c]) thead.rows[0].cells[sel.c].classList.add('selected-cell');
+        if (sel.r >= 0 && sel.c >= 0 && tbody && tbody.rows[sel.r]?.cells[sel.c]) tbody.rows[sel.r].cells[sel.c].classList.add('selected-cell');
+      }
+
+      function renderSingleTableWrap(wrap) {
+        const tbl = parseTableModelFromWrap(wrap);
+        if (!tbl) return;
+        const sel = tableSelectionMap.get(wrap) || { type: null, r: -1, c: -1 };
+
+        wrap.setAttribute('contenteditable', 'false');
+        wrap.classList.toggle('is-view', !isEditing);
+        wrap.innerHTML = `
+          <div class="nt-surface">
+            <div class="nt-card">
+              <div class="nt-bar">
+                <div class="nt-bar-left">
+                  <input type="text" data-no-autosave class="nt-title-inp" placeholder="Название таблицы" />
+                  <span class="nt-size-badge">${tbl.rows.length} × ${tbl.headers.length}</span>
+                </div>
+                <div class="nt-bar-actions nt-edit-only">
+                  <button type="button" class="nt-btn accent" data-tact="add-row" title="Добавить строку">+Стр</button>
+                  <button type="button" class="nt-btn danger" data-tact="del-row" title="Удалить строку">−Стр</button>
+                  <button type="button" class="nt-btn accent" data-tact="add-col" title="Добавить столбец">+Стб</button>
+                  <button type="button" class="nt-btn danger" data-tact="del-col" title="Удалить столбец">−Стб</button>
+                  <button type="button" class="nt-btn" data-tact="csv" title="Экспорт в CSV">CSV</button>
+                  <button type="button" class="nt-btn" data-tact="settings" title="Настройки вида таблицы">⚙</button>
+                  <button type="button" class="nt-btn danger" data-tact="del-tbl" title="Удалить таблицу">🗑</button>
+                </div>
+              </div>
+              <div class="nt-scroll"><table class="nt-grid"><thead></thead><tbody></tbody></table></div>
+            </div>
+          </div>`;
+
+        const titleInp = wrap.querySelector('.nt-title-inp');
+        titleInp.value = tbl.title || 'ТАБЛИЦА'; titleInp.readOnly = !isEditing;
+        titleInp.addEventListener('click', (e) => e.stopPropagation());
+        titleInp.addEventListener('input', (e) => { tbl.title = e.target.value; saveWrapTableModel(wrap, tbl); });
+
+        const thead = wrap.querySelector('thead'), hTr = document.createElement('tr');
+        tbl.headers.forEach((hText, cIdx) => {
+          const th = document.createElement('th');
+          th.className = 'nt-cell-box' + (sel.type === 'head' && sel.c === cIdx ? ' selected-cell' : '');
+          const inp = document.createElement('input');
+          inp.type = 'text'; inp.setAttribute('data-no-autosave', ''); inp.className = 'nt-head-inp';
+          inp.value = hText; inp.placeholder = `Столбец ${cIdx + 1}`; inp.readOnly = !isEditing;
+          inp.addEventListener('focus', () => { tableSelectionMap.set(wrap, { type: 'head', r: -1, c: cIdx }); highlightWrapSelection(wrap); });
+          inp.addEventListener('click', (e) => {
+            if (!isEditing) {
+              e.stopPropagation(); setEditMode(true);
+              requestAnimationFrame(() => { const t = wrap.querySelector(`thead th:nth-child(${cIdx + 1}) .nt-head-inp`); if (t) t.focus(); });
+              return;
+            }
+            e.stopPropagation();
+          });
+          inp.addEventListener('input', (e) => { tbl.headers[cIdx] = e.target.value; saveWrapTableModel(wrap, tbl); });
+          th.appendChild(inp); hTr.appendChild(th);
+        });
+        thead.appendChild(hTr);
+
+        const tbody = wrap.querySelector('tbody'), col1On = !!tbl.style.col1Styled;
+        tbl.rows.forEach((rowArr, rIdx) => {
+          const tr = document.createElement('tr');
+          tbl.headers.forEach((_, cIdx) => {
+            const td = document.createElement('td');
+            td.className = 'nt-cell-box' + (cIdx === 0 && col1On ? ' col1-styled' : '') + (sel.r === rIdx && sel.c === cIdx ? ' selected-cell' : '');
+            const ta = document.createElement('textarea');
+            ta.rows = 1; ta.setAttribute('data-no-autosave', ''); ta.className = 'nt-cell-ta';
+            ta.value = rowArr[cIdx] ?? ''; ta.readOnly = !isEditing;
+            ta.addEventListener('focus', () => { tableSelectionMap.set(wrap, { type: 'cell', r: rIdx, c: cIdx }); highlightWrapSelection(wrap); });
+            ta.addEventListener('click', (e) => {
+              if (!isEditing) {
+                e.stopPropagation(); setEditMode(true);
+                requestAnimationFrame(() => { const t = wrap.querySelector(`tbody tr:nth-child(${rIdx + 1}) td:nth-child(${cIdx + 1}) .nt-cell-ta`); if (t) t.focus(); });
+                return;
+              }
+              e.stopPropagation();
+            });
+            ta.addEventListener('input', (e) => { tbl.rows[rIdx][cIdx] = e.target.value; autoResizeTableTA(ta); saveWrapTableModel(wrap, tbl); });
+            td.appendChild(ta); tr.appendChild(td);
+            requestAnimationFrame(() => autoResizeTableTA(ta));
+          });
+          tbody.appendChild(tr);
+        });
+
+        wrap.querySelectorAll('[data-tact]').forEach(btn => {
+          btn.addEventListener('mousedown', (e) => e.preventDefault());
+          btn.addEventListener('click', (e) => {
+            e.preventDefault(); e.stopPropagation();
+            const act = btn.dataset.tact, curTbl = parseTableModelFromWrap(wrap);
+            if (!curTbl) return;
+            const curSel = tableSelectionMap.get(wrap) || { type: null, r: -1, c: -1 };
+            if (act === 'add-row') {
+              curTbl.rows.push(curTbl.headers.map(() => '')); saveWrapTableModel(wrap, curTbl); renderSingleTableWrap(wrap);
+            } else if (act === 'del-row') {
+              if (curTbl.rows.length <= 1) return showToast('Должна остаться минимум 1 строка');
+              const idx = (curSel.r >= 0 && curSel.r < curTbl.rows.length) ? curSel.r : (curTbl.rows.length - 1);
+              const hasData = curTbl.rows[idx].some(v => String(v).trim() !== '');
+              const doDel = () => { curTbl.rows.splice(idx, 1); tableSelectionMap.set(wrap, { type: null, r: -1, c: -1 }); saveWrapTableModel(wrap, curTbl); renderSingleTableWrap(wrap); showToast(`Строка №${idx + 1} удалена`); };
+              if (hasData) showConfirm('Удалить строку?', `Удалить строку №${idx + 1} с данными?`, doDel, true); else doDel();
+            } else if (act === 'add-col') {
+              curTbl.headers.push(`СТОЛБЕЦ ${curTbl.headers.length + 1}`); curTbl.rows.forEach(r => r.push(''));
+              saveWrapTableModel(wrap, curTbl); renderSingleTableWrap(wrap);
+            } else if (act === 'del-col') {
+              if (curTbl.headers.length <= 1) return showToast('Должен остаться минимум 1 столбец');
+              const idx = (curSel.c >= 0 && curSel.c < curTbl.headers.length) ? curSel.c : (curTbl.headers.length - 1);
+              const hasData = curTbl.rows.some(r => String(r[idx] || '').trim() !== '');
+              const doDel = () => { curTbl.headers.splice(idx, 1); curTbl.rows.forEach(r => r.splice(idx, 1)); tableSelectionMap.set(wrap, { type: null, r: -1, c: -1 }); saveWrapTableModel(wrap, curTbl); renderSingleTableWrap(wrap); showToast('Столбец удалён'); };
+              if (hasData) showConfirm('Удалить столбец?', `Удалить столбец «${curTbl.headers[idx] || (idx + 1)}» с данными?`, doDel, true); else doDel();
+            } else if (act === 'csv') {
+              const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+              const csv = '\uFEFF' + [curTbl.headers.map(esc).join(';'), ...curTbl.rows.map(r => r.map(esc).join(';'))].join('\r\n');
+              downloadTextFile(`${(curTbl.title || 'table').replace(/[^\wа-яА-ЯёЁ-]+/g, '_')}.csv`, csv, 'text/csv;charset=utf-8;');
+            } else if (act === 'settings') {
+              openTableSettingsModal(wrap);
+            } else if (act === 'del-tbl') {
+              const hasAny = curTbl.rows.some(r => r.some(v => String(v).trim() !== ''));
+              const doRem = () => { wrap.remove(); scheduleAutoSave(); showToast('Таблица удалена'); };
+              if (hasAny) showConfirm('Удалить таблицу?', `Таблица «${curTbl.title || 'Таблица'}» будет удалена из заметки.`, doRem, true); else doRem();
+            }
+          });
+        });
+        applyTableStylesToWrap(wrap, tbl);
+      }
+
+      function hydrateNoteTables() { noteRichEditor.querySelectorAll('.note-table-wrap').forEach(w => renderSingleTableWrap(w)); }
+      function syncTableEditModeState() {
+        noteRichEditor.querySelectorAll('.note-table-wrap').forEach(w => {
+          w.classList.toggle('is-view', !isEditing);
+          const ti = w.querySelector('.nt-title-inp'); if (ti) ti.readOnly = !isEditing;
+          w.querySelectorAll('.nt-head-inp, .nt-cell-ta').forEach(el => { el.readOnly = !isEditing; });
+        });
+      }
+      function refreshAllTableStyles() {
+        if (!noteRichEditor) return;
+        noteRichEditor.querySelectorAll('.note-table-wrap').forEach(w => { const tbl = parseTableModelFromWrap(w); if (tbl) applyTableStylesToWrap(w, tbl); });
+      }
+      function insertTableAtCursor(title, rowsCount, colsCount) {
+        const r = Math.max(1, Math.min(50, rowsCount | 0)), c = Math.max(1, Math.min(20, colsCount | 0));
+        const tbl = {
+          title: (title || 'ТАБЛИЦА').trim() || 'ТАБЛИЦА',
+          headers: Array.from({ length: c }, (_, i) => `СТОЛБЕЦ ${i + 1}`),
+          rows: Array.from({ length: r }, () => Array.from({ length: c }, () => '')),
+          style: { ...DEFAULT_TABLE_STYLE }
+        };
+        const wrap = document.createElement('div');
+        wrap.className = 'note-table-wrap'; wrap.setAttribute('contenteditable', 'false'); wrap.setAttribute('data-tbl', JSON.stringify(tbl));
+        const range = restoreSelection();
+        if (range) { range.collapse(false); range.insertNode(wrap); } else noteRichEditor.appendChild(wrap);
+        if (!wrap.nextElementSibling) { const after = document.createElement('div'); after.innerHTML = '<br>'; wrap.insertAdjacentElement('afterend', after); }
+        renderSingleTableWrap(wrap); scheduleAutoSave(); showToast(`Таблица ${r} × ${c} добавлена`);
+      }
+      function openTableCreateModal() {
+        if (!isEditing) return;
+        saveSelection(); $('inp-new-tbl-title').value = 'ТАБЛИЦА'; $('inp-new-tbl-rows').value = '4'; $('inp-new-tbl-cols').value = '4';
+        $('table-create-modal').classList.remove('hidden'); setTimeout(() => $('inp-new-tbl-title').focus(), 60);
+      }
+      function setTblColorPair(pickerId, hexId, val) {
+        const h = toHexColor(val, '#202630');
+        $(pickerId).value = h;
+        $(hexId).value = h.toUpperCase();
+      }
+      function syncTableSettingsUI() {
+        if (!activeTableWrap) return;
+        const tbl = parseTableModelFromWrap(activeTableWrap); if (!tbl) return;
+        const st = { ...DEFAULT_TABLE_STYLE, ...(tbl.style || {}) };
+        document.querySelectorAll('[data-tvol]').forEach(b => b.classList.toggle('active', b.dataset.tvol === st.volume));
+        document.querySelectorAll('[data-thead-align]').forEach(b => b.classList.toggle('active', b.dataset.theadAlign === st.headAlign));
+        document.querySelectorAll('[data-tcol1-align]').forEach(b => b.classList.toggle('active', b.dataset.tcol1Align === st.col1Align));
+        document.querySelectorAll('[data-talign]').forEach(b => b.classList.toggle('active', b.dataset.talign === st.align));
+        $('rng-tbl-depth').value = st.depth; $('lbl-tbl-depth').textContent = st.depth + 'PX';
+        $('rng-tbl-radius').value = st.radius; $('lbl-tbl-radius').textContent = st.radius + 'PX';
+        $('rng-tbl-pad').value = st.pad; $('lbl-tbl-pad').textContent = st.pad + 'PX';
+        $('rng-tbl-bw').value = st.borderWidth; $('lbl-tbl-bw').textContent = st.borderWidth + 'PX';
+        $('rng-tbl-card-op').value = st.cardOpacity ?? 100; $('lbl-tbl-card-op').textContent = (st.cardOpacity ?? 100) + '%';
+        $('rng-tbl-cells-op').value = st.cellsOpacity ?? 100; $('lbl-tbl-cells-op').textContent = (st.cellsOpacity ?? 100) + '%';
+        $('rng-tbl-bg-op').value = st.bgOpacity ?? 100; $('lbl-tbl-bg-op').textContent = (st.bgOpacity ?? 100) + '%';
+        $('btn-tbl-clear-bg-img').style.opacity = st.bgImage ? '1' : '0.45';
+        $('rng-tbl-head-fs').value = st.headFontSize; $('lbl-tbl-head-fs').textContent = st.headFontSize + 'PX';
+        $('chk-tbl-head-bold').checked = !!st.headBold; $('chk-tbl-head-caps').checked = !!st.headCaps;
+        $('chk-tbl-col1-styled').checked = !!st.col1Styled; $('tbl-col1-controls-wrap').style.opacity = st.col1Styled ? '1' : '0.42';
+        $('rng-tbl-col1-fs').value = st.col1FontSize; $('lbl-tbl-col1-fs').textContent = st.col1FontSize + 'PX';
+        $('chk-tbl-col1-bold').checked = !!st.col1Bold; $('chk-tbl-col1-caps').checked = !!st.col1Caps;
+        $('rng-tbl-cell-fs').value = st.cellFontSize; $('lbl-tbl-cell-fs').textContent = st.cellFontSize + 'PX';
+        $('chk-tbl-zebra').checked = !!st.zebra; $('chk-tbl-use-menu-colors').checked = !!st.useMenuColors;
+        const mc = getTableMenuColors(), cols = st.colors ? { ...mc, ...st.colors } : mc;
+        setTblColorPair('tcol-bg', 'tcol-bg-hex', cols.bg);
+        setTblColorPair('tcol-card', 'tcol-card-hex', cols.card);
+        setTblColorPair('tcol-head-bg', 'tcol-head-bg-hex', cols.headBg);
+        setTblColorPair('tcol-head-text', 'tcol-head-text-hex', cols.headText);
+        setTblColorPair('tcol-col1-bg', 'tcol-col1-bg-hex', cols.col1Bg);
+        setTblColorPair('tcol-col1-text', 'tcol-col1-text-hex', cols.col1Text);
+        setTblColorPair('tcol-cell-bg', 'tcol-cell-bg-hex', cols.cellBg);
+        setTblColorPair('tcol-cell-text', 'tcol-cell-text-hex', cols.cellText);
+        setTblColorPair('tcol-cell-alt', 'tcol-cell-alt-hex', cols.cellAlt);
+        setTblColorPair('tcol-border', 'tcol-border-hex', cols.border);
+        $('tbl-custom-colors-grid').style.opacity = st.useMenuColors ? '0.45' : '1';
+      }
+      function mutateActiveTableStyle(mutator, refreshUI = false) {
+        if (!activeTableWrap) return;
+        const tbl = parseTableModelFromWrap(activeTableWrap); if (!tbl) return;
+        tbl.style = { ...DEFAULT_TABLE_STYLE, ...(tbl.style || {}) };
+        mutator(tbl.style, tbl);
+        saveWrapTableModel(activeTableWrap, tbl); applyTableStylesToWrap(activeTableWrap, tbl);
+        activeTableWrap.querySelectorAll('.nt-cell-ta').forEach(autoResizeTableTA);
+        if (refreshUI) syncTableSettingsUI();
+      }
+      function openTableSettingsModal(wrap) { activeTableWrap = wrap; syncTableSettingsUI(); $('table-settings-modal').classList.remove('hidden'); }
       function openTrashNoteModal(note) {
         trashedModalNoteId = note.id;
         $('trash-note-preview').textContent = htmlToPlainText(note.html) || 'Пустая заметка';
@@ -1312,13 +1887,11 @@
         const grid = $('folder-colors-grid'); grid.innerHTML = '';
         FOLDER_COLORS.forEach(c => {
           const dot = document.createElement('button'); dot.type = 'button';
-          dot.className = 'color-pill-dot' + (c === selectedFolderColor ? ' active' : '');
-          dot.style.background = c;
+          dot.className = 'color-pill-dot' + (c === selectedFolderColor ? ' active' : ''); dot.style.background = c;
           dot.onclick = () => { selectedFolderColor = c; grid.querySelectorAll('.color-pill-dot').forEach(d => d.classList.remove('active')); dot.classList.add('active'); };
           grid.appendChild(dot);
         });
-        $('folder-modal').classList.remove('hidden');
-        setTimeout(() => $('inp-folder-name').focus(), 60);
+        $('folder-modal').classList.remove('hidden'); setTimeout(() => $('inp-folder-name').focus(), 60);
       }
       function closeFolderModal() { $('folder-modal').classList.add('hidden'); editingFolderId = null; }
 
@@ -1340,9 +1913,7 @@
         const note = mode !== 'bulk_move' ? notes.find(n => n.id === activeNoteId) : null;
         if (mode !== 'bulk_move' && !note) return;
         folderPickerMode = mode;
-        $('move-folder-modal-title').textContent =
-          mode === 'copy' ? 'Копировать заметку в папку' :
-          mode === 'bulk_move' ? `Переместить (${selectedIds.size}) в папку` : 'Выбрать папку для заметки';
+        $('move-folder-modal-title').textContent = mode === 'copy' ? 'Копировать заметку в папку' : mode === 'bulk_move' ? `Переместить (${selectedIds.size}) в папку` : 'Выбрать папку для заметки';
         const list = $('move-folder-list'); list.innerHTML = '';
         const makeRow = (folderId, name, color) => {
           const btn = document.createElement('button'); btn.type = 'button';
@@ -1396,8 +1967,15 @@
         root.normalize();
       }
       function getCleanEditorHtml() {
-        if (!noteRichEditor.querySelector('a.auto-link')) return noteRichEditor.innerHTML;
-        const clone = noteRichEditor.cloneNode(true); stripAutoLinks(clone); return clone.innerHTML;
+        const hasLinks = !!noteRichEditor.querySelector('a.auto-link');
+        const hasTables = !!noteRichEditor.querySelector('.note-table-wrap');
+        if (!hasLinks && !hasTables) return noteRichEditor.innerHTML;
+        const clone = noteRichEditor.cloneNode(true);
+        if (hasLinks) stripAutoLinks(clone);
+        if (hasTables) {
+          clone.querySelectorAll('.note-table-wrap').forEach(w => { w.innerHTML = ''; w.removeAttribute('style'); w.classList.remove('is-view'); });
+        }
+        return clone.innerHTML;
       }
       function linkifyViewMode() {
         if (isEditing) return;
@@ -1407,7 +1985,7 @@
           acceptNode(node) {
             if (!node.nodeValue || !node.nodeValue.includes('http')) return NodeFilter.FILTER_REJECT;
             const p = node.parentElement;
-            return (p && p.closest('a, code, pre')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+            return (p && p.closest('a, code, pre, .note-table-wrap')) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
           }
         });
         const targets = []; let cur;
@@ -1447,10 +2025,15 @@
         const baseSz = note.baseFontSize || 17, baseFam = note.baseFontFamily || 'inherit';
         noteRichEditor.style.fontSize = baseSz + 'px'; noteRichEditor.style.fontFamily = baseFam;
         selectFontSize.value = String(FONT_SIZES.includes(baseSz) ? baseSz : 17); selectFontFamily.value = baseFam;
-        updateEditorStats(); bindChecklistListeners(); editorScreen.classList.remove('hidden'); setEditMode(startEditing);
+        editorScreen.classList.remove('hidden');
+        isEditing = startEditing;
+        hydrateNoteTables();
+        updateEditorStats(); bindChecklistListeners();
+        setEditMode(startEditing);
       }
       function setEditMode(edit) {
         isEditing = edit;
+        syncTableEditModeState();
         if (edit) {
           stripAutoLinks(noteRichEditor); noteRichEditor.setAttribute('contenteditable', 'true');
           viewFloatingPill.classList.add('hidden'); btnDoneEdit.classList.remove('hidden'); btnToggleToolbar.classList.remove('hidden');
@@ -1462,7 +2045,14 @@
         }
       }
       function placeCaretAtEnd(el) {
-        try { const r = document.createRange(), s = window.getSelection(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r); } catch (e) {}
+        try {
+          const last = el.lastElementChild, r = document.createRange(), s = window.getSelection();
+          if (last && last.classList && last.classList.contains('note-table-wrap')) {
+            const after = document.createElement('div'); after.innerHTML = '<br>'; el.appendChild(after);
+            r.setStart(after, 0); r.collapse(true);
+          } else { r.selectNodeContents(el); r.collapse(false); }
+          s.removeAllRanges(); s.addRange(r);
+        } catch (e) {}
       }
       function createNewNote() {
         const defaultFolderId = currentFilter.startsWith('folder:') ? currentFilter.slice(7) : null;
@@ -1480,12 +2070,12 @@
           const idx = notes.findIndex(n => n.id === activeNoteId);
           if (idx !== -1) {
             const cur = getCleanEditorHtml();
-            if (htmlToPlainText(cur) === '' && !noteRichEditor.querySelector('.chk-item')) notes.splice(idx, 1);
+            if (htmlToPlainText(cur) === '' && !noteRichEditor.querySelector('.chk-item') && !noteRichEditor.querySelector('.note-table-wrap')) notes.splice(idx, 1);
             else if (notes[idx].html !== cur) { notes[idx].html = cur; notes[idx].updatedAt = Date.now(); }
             saveData();
           }
         }
-        activeNoteId = null; isEditing = false; isToolbarExpanded = false; savedRange = null;
+        activeNoteId = null; activeTableWrap = null; isEditing = false; isToolbarExpanded = false; savedRange = null;
         closeDropdowns(); setToolbarExpanded(false); btnToggleToolbar.classList.add('hidden'); btnDoneEdit.classList.add('hidden');
         bgPaletteBar.classList.add('hidden'); editorScreen.classList.add('hidden');
         renderFolderChips(); renderDrawerFolders(); renderNotesList();
@@ -1500,7 +2090,13 @@
 
       function saveSelection() {
         const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0) { const r = sel.getRangeAt(0); if (noteRichEditor.contains(r.commonAncestorContainer)) savedRange = r.cloneRange(); }
+        if (sel && sel.rangeCount > 0) {
+          const r = sel.getRangeAt(0);
+          if (noteRichEditor.contains(r.commonAncestorContainer)) {
+            const el = r.commonAncestorContainer.nodeType === 3 ? r.commonAncestorContainer.parentElement : r.commonAncestorContainer;
+            if (!el || !el.closest('.note-table-wrap')) savedRange = r.cloneRange();
+          }
+        }
       }
       function restoreSelection() {
         noteRichEditor.focus();
@@ -1614,12 +2210,33 @@
         saveSelection(); scheduleAutoSave();
       }
       function clearAllNoteFormatting() {
-        const plain = htmlToPlainText(getCleanEditorHtml()), note = notes.find(n => n.id === activeNoteId);
+        const note = notes.find(n => n.id === activeNoteId);
         noteRichEditor.style.fontSize = '17px'; noteRichEditor.style.fontFamily = 'inherit';
         if (note) { note.baseFontSize = 17; note.baseFontFamily = 'inherit'; note.updatedAt = Date.now(); }
         selectFontSize.value = '17'; selectFontFamily.value = 'inherit';
-        noteRichEditor.innerHTML = !plain ? '' : plain.split('\n').map(l => `<div>${l ? escapeHtml(l) : '<br>'}</div>`).join('');
-        scheduleAutoSave(); showToast('Форматирование очищено');
+        const savedTables = [], clone = noteRichEditor.cloneNode(true);
+        stripAutoLinks(clone);
+        clone.querySelectorAll('.note-table-wrap').forEach((w, idx) => {
+          const tbl = parseTableModelFromWrap(w), token = `__BLN_TBL_TOKEN_${idx}__`;
+          if (tbl) savedTables.push({ token, tbl });
+          w.replaceWith(document.createTextNode('\n' + token + '\n'));
+        });
+        const box = document.createElement('div');
+        box.innerHTML = clone.innerHTML.replace(/<\/div>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<\/li>/gi, '\n').replace(/<br\s*\/?>/gi, '\n');
+        const textLines = (box.textContent || box.innerText || '').trim().split('\n');
+        const tokenMap = new Map(savedTables.map(x => [x.token, x.tbl]));
+        noteRichEditor.innerHTML = '';
+        textLines.forEach(line => {
+          const tr = line.trim();
+          if (tokenMap.has(tr)) {
+            const w = document.createElement('div'); w.className = 'note-table-wrap';
+            w.setAttribute('contenteditable', 'false'); w.setAttribute('data-tbl', JSON.stringify(tokenMap.get(tr)));
+            noteRichEditor.appendChild(w);
+          } else {
+            const d = document.createElement('div'); d.innerHTML = line ? escapeHtml(line) : '<br>'; noteRichEditor.appendChild(d);
+          }
+        });
+        hydrateNoteTables(); scheduleAutoSave(); showToast('Форматирование очищено');
       }
       function updateToolbarStates() {
         if (!isEditing || !isToolbarExpanded) return;
@@ -1644,6 +2261,115 @@
       }
       function openDrawer() { renderDrawerFolders(); drawerOverlay.classList.remove('hidden'); requestAnimationFrame(() => { drawerBackdrop.classList.add('open'); drawerPanel.classList.add('open'); }); }
       function closeDrawer() { drawerBackdrop.classList.remove('open'); drawerPanel.classList.remove('open'); setTimeout(() => drawerOverlay.classList.add('hidden'), 240); }
+      btnFmtTable.addEventListener('click', openTableCreateModal);
+      $('btn-cancel-create-tbl').addEventListener('click', () => $('table-create-modal').classList.add('hidden'));
+      document.querySelectorAll('#tbl-size-presets .tbl-preset-chip').forEach(btn => {
+        btn.addEventListener('click', () => { $('inp-new-tbl-rows').value = btn.dataset.r; $('inp-new-tbl-cols').value = btn.dataset.c; });
+      });
+      const stepDim = (id, delta, min, max) => { const el = $(id); el.value = String(Math.max(min, Math.min(max, (parseInt(el.value || min, 10) || min) + delta))); };
+      $('btn-tbl-r-dec').addEventListener('click', () => stepDim('inp-new-tbl-rows', -1, 1, 50));
+      $('btn-tbl-r-inc').addEventListener('click', () => stepDim('inp-new-tbl-rows', 1, 1, 50));
+      $('btn-tbl-c-dec').addEventListener('click', () => stepDim('inp-new-tbl-cols', -1, 1, 20));
+      $('btn-tbl-c-inc').addEventListener('click', () => stepDim('inp-new-tbl-cols', 1, 1, 20));
+      $('btn-confirm-create-tbl').addEventListener('click', () => {
+        const title = $('inp-new-tbl-title').value, r = parseInt($('inp-new-tbl-rows').value, 10) || 4, c = parseInt($('inp-new-tbl-cols').value, 10) || 4;
+        $('table-create-modal').classList.add('hidden');
+        insertTableAtCursor(title, r, c);
+      });
+
+      const closeTblSettings = () => $('table-settings-modal').classList.add('hidden');
+      $('btn-close-tbl-settings').addEventListener('click', closeTblSettings);
+      $('btn-tbl-done-settings').addEventListener('click', closeTblSettings);
+      $('table-settings-modal').addEventListener('click', (e) => { if (e.target === $('table-settings-modal')) closeTblSettings(); });
+      document.querySelectorAll('[data-tvol]').forEach(btn => btn.addEventListener('click', () => mutateActiveTableStyle(s => { s.volume = btn.dataset.tvol; }, true)));
+      document.querySelectorAll('[data-thead-align]').forEach(btn => btn.addEventListener('click', () => mutateActiveTableStyle(s => { s.headAlign = btn.dataset.theadAlign; }, true)));
+      document.querySelectorAll('[data-tcol1-align]').forEach(btn => btn.addEventListener('click', () => mutateActiveTableStyle(s => { s.col1Align = btn.dataset.tcol1Align; }, true)));
+      document.querySelectorAll('[data-talign]').forEach(btn => btn.addEventListener('click', () => mutateActiveTableStyle(s => { s.align = btn.dataset.talign; }, true)));
+      const bindTblSlider = (id, lblId, prop, unit = 'PX') => {
+        $(id).addEventListener('input', (e) => { const v = parseInt(e.target.value, 10); $(lblId).textContent = v + unit; mutateActiveTableStyle(s => { s[prop] = v; }); });
+      };
+      bindTblSlider('rng-tbl-depth', 'lbl-tbl-depth', 'depth');
+      bindTblSlider('rng-tbl-radius', 'lbl-tbl-radius', 'radius');
+      bindTblSlider('rng-tbl-pad', 'lbl-tbl-pad', 'pad');
+      bindTblSlider('rng-tbl-bw', 'lbl-tbl-bw', 'borderWidth');
+      bindTblSlider('rng-tbl-card-op', 'lbl-tbl-card-op', 'cardOpacity', '%');
+      bindTblSlider('rng-tbl-cells-op', 'lbl-tbl-cells-op', 'cellsOpacity', '%');
+      bindTblSlider('rng-tbl-bg-op', 'lbl-tbl-bg-op', 'bgOpacity', '%');
+      bindTblSlider('rng-tbl-head-fs', 'lbl-tbl-head-fs', 'headFontSize');
+      bindTblSlider('rng-tbl-col1-fs', 'lbl-tbl-col1-fs', 'col1FontSize');
+      bindTblSlider('rng-tbl-cell-fs', 'lbl-tbl-cell-fs', 'cellFontSize');
+      const bindTblCheck = (id, prop, refresh = false) => { $(id).addEventListener('change', (e) => mutateActiveTableStyle(s => { s[prop] = e.target.checked; }, refresh)); };
+      bindTblCheck('chk-tbl-head-bold', 'headBold'); bindTblCheck('chk-tbl-head-caps', 'headCaps');
+      bindTblCheck('chk-tbl-col1-styled', 'col1Styled', true); bindTblCheck('chk-tbl-col1-bold', 'col1Bold'); bindTblCheck('chk-tbl-col1-caps', 'col1Caps');
+      bindTblCheck('chk-tbl-zebra', 'zebra');
+      $('chk-tbl-use-menu-colors').addEventListener('change', (e) => {
+        mutateActiveTableStyle(s => { s.useMenuColors = e.target.checked; if (!e.target.checked && !s.colors) s.colors = getTableMenuColors(); }, true);
+      });
+      const bindTblColor = (pickerId, hexId, key) => {
+        const picker = $(pickerId), hexInp = $(hexId);
+        const applyHex = (hex) => {
+          mutateActiveTableStyle(s => {
+            s.useMenuColors = false;
+            if (!s.colors) s.colors = getTableMenuColors();
+            s.colors[key] = hex;
+          }, false);
+          $('chk-tbl-use-menu-colors').checked = false;
+          $('tbl-custom-colors-grid').style.opacity = '1';
+        };
+        picker.addEventListener('input', (e) => {
+          const hex = toHexColor(e.target.value, '#202630');
+          hexInp.value = hex.toUpperCase();
+          applyHex(hex);
+        });
+        hexInp.addEventListener('input', (e) => {
+          const hex = normalizeHexInput(e.target.value, false);
+          if (hex) { picker.value = hex; applyHex(hex); }
+        });
+        hexInp.addEventListener('blur', (e) => {
+          const hex = normalizeHexInput(e.target.value, true);
+          if (hex) { picker.value = hex; hexInp.value = hex.toUpperCase(); applyHex(hex); }
+          else hexInp.value = picker.value.toUpperCase();
+        });
+      };
+      bindTblColor('tcol-bg', 'tcol-bg-hex', 'bg');
+      bindTblColor('tcol-card', 'tcol-card-hex', 'card');
+      bindTblColor('tcol-head-bg', 'tcol-head-bg-hex', 'headBg');
+      bindTblColor('tcol-head-text', 'tcol-head-text-hex', 'headText');
+      bindTblColor('tcol-col1-bg', 'tcol-col1-bg-hex', 'col1Bg');
+      bindTblColor('tcol-col1-text', 'tcol-col1-text-hex', 'col1Text');
+      bindTblColor('tcol-cell-bg', 'tcol-cell-bg-hex', 'cellBg');
+      bindTblColor('tcol-cell-text', 'tcol-cell-text-hex', 'cellText');
+      bindTblColor('tcol-cell-alt', 'tcol-cell-alt-hex', 'cellAlt');
+      bindTblColor('tcol-border', 'tcol-border-hex', 'border');
+
+      $('btn-tbl-upload-bg-img').addEventListener('click', () => $('file-tbl-bg-img').click());
+      $('file-tbl-bg-img').addEventListener('change', (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 800, sc = Math.min(1, maxDim / Math.max(img.width, img.height)), canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * sc)); canvas.height = Math.max(1, Math.round(img.height * sc));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            mutateActiveTableStyle(s => { s.bgImage = dataUrl; if ((s.bgOpacity ?? 100) === 100) s.bgOpacity = 35; }, true);
+            showToast('Фоновая картинка установлена');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file); e.target.value = '';
+      });
+      $('btn-tbl-clear-bg-img').addEventListener('click', () => { mutateActiveTableStyle(s => { s.bgImage = ''; s.bgOpacity = 100; }, true); showToast('Картинка убрана'); });
+      $('btn-tbl-reset-style').addEventListener('click', () => { mutateActiveTableStyle((_, tbl) => { tbl.style = { ...DEFAULT_TABLE_STYLE }; }, true); showToast('Оформление таблицы сброшено'); });
+      $('btn-tbl-clear-cells').addEventListener('click', () => {
+        if (!activeTableWrap) return;
+        showConfirm('Очистить клетки?', 'Текст во всех клетках таблицы будет очищен (шапка и размеры сохранятся).', () => {
+          const tbl = parseTableModelFromWrap(activeTableWrap); if (!tbl) return;
+          tbl.rows = tbl.rows.map(r => r.map(() => ''));
+          saveWrapTableModel(activeTableWrap, tbl); renderSingleTableWrap(activeTableWrap); showToast('Клетки очищены');
+        }, true);
+      });
 
       btnSyncNow.addEventListener('click', () => syncWithServer(false));
       $('btn-drawer-sync').addEventListener('click', () => { closeDrawer(); syncWithServer(false); });
@@ -1729,14 +2455,24 @@
       btnToggleToolbar.addEventListener('click', () => { if (isEditing) setToolbarExpanded(!isToolbarExpanded); });
 
       noteRichEditor.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('.note-table-wrap')) return;
         const link = e.target.closest ? e.target.closest('a.note-link, a[href]') : null;
         if (!isEditing && link) { e.preventDefault(); e.stopPropagation(); const href = link.getAttribute('href'); if (href) window.open(href, '_blank', 'noopener,noreferrer'); return; }
         if (e.target.classList && e.target.classList.contains('chk-box')) return;
         if (!isEditing && (!window.getSelection() || window.getSelection().toString().length === 0)) setEditMode(true);
       });
       noteRichEditor.addEventListener('keydown', (e) => {
-        if (!isEditing || e.key !== 'Enter' || e.shiftKey) return;
-        const sel = window.getSelection(); if (!sel || !sel.rangeCount) return;
+        if (!isEditing) return;
+        const sel = window.getSelection();
+        if (e.key === 'Backspace' && sel && sel.rangeCount && sel.getRangeAt(0).collapsed) {
+          const r = sel.getRangeAt(0), el = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer;
+          const blk = el ? el.closest('#note-rich-editor > *') : null;
+          if (blk && r.startOffset === 0 && blk.previousElementSibling && blk.previousElementSibling.classList.contains('note-table-wrap')) {
+            const tbl = parseTableModelFromWrap(blk.previousElementSibling);
+            if (tbl && tbl.rows.some(rw => rw.some(v => String(v).trim() !== ''))) { e.preventDefault(); showToast('Для удаления таблицы нажмите 🗑'); return; }
+          }
+        }
+        if (e.key !== 'Enter' || e.shiftKey || !sel || !sel.rangeCount) return;
         const range = sel.getRangeAt(0), startEl = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
         const chkItem = startEl ? startEl.closest('.chk-item') : null; if (!chkItem) return;
         e.preventDefault();
@@ -1799,7 +2535,7 @@
         closeDropdowns(); if (!activeNoteId) return;
         const note = notes.find(n => n.id === activeNoteId); if (!note) return;
         note.html = getCleanEditorHtml(); note.trashedAt = Date.now(); note.pinned = false; note.updatedAt = Date.now(); saveData();
-        activeNoteId = null; isEditing = false; isToolbarExpanded = false; setToolbarExpanded(false);
+        activeNoteId = null; activeTableWrap = null; isEditing = false; isToolbarExpanded = false; setToolbarExpanded(false);
         btnToggleToolbar.classList.add('hidden'); btnDoneEdit.classList.add('hidden'); editorScreen.classList.add('hidden');
         renderFolderChips(); renderDrawerFolders(); renderNotesList(); showToast('Перемещено в корзину');
       });
@@ -1905,6 +2641,8 @@
 
       function handleBackAction(isAndroidHardware = false) {
         if (!confirmModal.classList.contains('hidden')) { confirmModal.classList.add('hidden'); return true; }
+        if (!$('table-settings-modal').classList.contains('hidden')) { closeTblSettings(); return true; }
+        if (!$('table-create-modal').classList.contains('hidden')) { $('table-create-modal').classList.add('hidden'); return true; }
         if (!$('sync-modal').classList.contains('hidden')) { $('sync-modal').classList.add('hidden'); return true; }
         if (!$('trash-note-modal').classList.contains('hidden')) { $('trash-note-modal').classList.add('hidden'); return true; }
         if (!$('folder-modal').classList.contains('hidden')) { closeFolderModal(); return true; }
@@ -1944,6 +2682,193 @@
         }
       });
       window.addEventListener('online', () => { if (syncCfg.autoSync && syncCfg.hasUnsynced) syncWithServer(true); });
+
+// === ЗАЩИТА ПАПОК ПИН-КОДОМ ===
+      (() => {
+        const fcGrid = $('folder-colors-grid');
+        if (fcGrid && fcGrid.parentElement) {
+          fcGrid.parentElement.insertAdjacentHTML('afterend',
+            '<input id="inp-folder-pin" data-no-autosave class="modal-field" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Пароль / Пин-код (необязательно)" />' +
+            '<button type="button" id="btn-clear-folder-pin" class="modal-btn modal-btn-cancel hidden" style="align-self:flex-start; font-size:12px; padding:6px 10px;">🔓 Убрать защиту</button>'
+          );
+        }
+        $('app-container').insertAdjacentHTML('beforeend',
+          '<div id="folder-pin-modal" class="modal-overlay hidden">' +
+            '<div class="modal-card" style="max-width:340px;">' +
+              '<div id="folder-pin-title" class="modal-title">🔒 Папка защищена</div>' +
+              '<div class="modal-text">Введите пароль или пин-код:</div>' +
+              '<input id="inp-unlock-folder" data-no-autosave class="modal-field" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Пароль / Пин-код" />' +
+              '<div id="folder-pin-err" style="color:var(--danger-red); font-size:12px; font-weight:700; min-height:16px;"></div>' +
+              '<div class="modal-actions">' +
+                '<button id="btn-cancel-pin" class="modal-btn modal-btn-cancel">Отмена</button>' +
+                '<button id="btn-submit-pin" class="modal-btn modal-btn-confirm">Открыть</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+
+        const unlockedFolderIds = new Set();
+        let pendingPinTarget = null, pendingPinAction = null, folderPinCleared = false;
+        let saveSnap = null;
+
+        function hashFolderPin(str) {
+          let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
+          for (let i = 0; i < str.length; i++) {
+            const ch = str.charCodeAt(i);
+            h1 = Math.imul(h1 ^ ch, 2654435761);
+            h2 = Math.imul(h2 ^ ch, 1597334677);
+          }
+          h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+          h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+          return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+        }
+        function isFolderLocked(folderId) {
+          if (!folderId) return false;
+          const fld = getFolderById(folderId);
+          return !!(fld && fld.pinHash && !unlockedFolderIds.has(fld.id));
+        }
+        function requestFolderUnlock(folderId, onSuccess) {
+          const fld = getFolderById(folderId);
+          if (!fld || !fld.pinHash || unlockedFolderIds.has(fld.id)) { onSuccess(); return; }
+          pendingPinTarget = fld; pendingPinAction = onSuccess;
+          $('folder-pin-title').textContent = '🔒 ' + fld.name;
+          $('inp-unlock-folder').value = ''; $('folder-pin-err').textContent = '';
+          $('folder-pin-modal').classList.remove('hidden');
+          setTimeout(() => $('inp-unlock-folder').focus(), 60);
+        }
+
+        const _origNormFolders = normalizeFolders;
+        normalizeFolders = function(arr) {
+          const res = _origNormFolders(arr);
+          (arr || []).forEach((f, i) => { if (res[i]) res[i].pinHash = typeof f.pinHash === 'string' ? f.pinHash : ''; });
+          return res;
+        };
+
+        const _origSetFilter = setFilter;
+        setFilter = function(filterKey) {
+          if (typeof filterKey === 'string' && filterKey.startsWith('folder:') && isFolderLocked(filterKey.slice(7))) {
+            requestFolderUnlock(filterKey.slice(7), () => setFilter(filterKey));
+            return;
+          }
+          _origSetFilter(filterKey);
+        };
+
+        const _origRenderNotesList = renderNotesList;
+        renderNotesList = function() {
+          const _all = notes;
+          try { notes = _all.filter(n => !isFolderLocked(n.folderId)); _origRenderNotesList(); }
+          finally { notes = _all; }
+        };
+
+        const _origRenderFolderChips = renderFolderChips;
+        renderFolderChips = function() {
+          _origRenderFolderChips();
+          const chips = folderChipsBar.querySelectorAll('.folder-chip');
+          folders.forEach((fld, idx) => {
+            const chip = chips[3 + idx];
+            if (!chip || !isFolderLocked(fld.id)) return;
+            const spans = chip.querySelectorAll('span:not(.chip-dot)');
+            if (spans[0]) spans[0].textContent = '🔒 ' + fld.name;
+            if (spans[1]) spans[1].textContent = '🔒';
+          });
+        };
+
+        const _origRenderDrawerFolders = renderDrawerFolders;
+        renderDrawerFolders = function() {
+          _origRenderDrawerFolders();
+          const rows = drawerFoldersList.querySelectorAll('.drawer-item-row');
+          folders.forEach((fld, idx) => {
+            const row = rows[idx];
+            if (!row || !isFolderLocked(fld.id)) return;
+            const lbl = row.querySelector('.d-label'), cnt = row.querySelector('.drawer-item > span:last-child');
+            if (lbl) lbl.textContent = '🔒 ' + fld.name;
+            if (cnt) cnt.textContent = '🔒';
+          });
+        };
+
+        const _origOpenFolderModal = openFolderModal;
+        openFolderModal = function(folderId) {
+          if (folderId && isFolderLocked(folderId)) {
+            requestFolderUnlock(folderId, () => openFolderModal(folderId));
+            return;
+          }
+          _origOpenFolderModal(folderId);
+          const fld = folderId ? getFolderById(folderId) : null;
+          folderPinCleared = false;
+          $('inp-folder-pin').value = '';
+          $('inp-folder-pin').placeholder = (fld && fld.pinHash) ? 'Новый пин (пусто — оставить старый)' : 'Пароль / Пин-код (необязательно)';
+          $('btn-clear-folder-pin').classList.toggle('hidden', !(fld && fld.pinHash));
+        };
+
+        const _origHandleBack = handleBackAction;
+        handleBackAction = function(isAndroidHardware = false) {
+          if (!$('folder-pin-modal').classList.contains('hidden')) {
+            $('folder-pin-modal').classList.add('hidden'); pendingPinTarget = null; pendingPinAction = null;
+            return true;
+          }
+          return _origHandleBack(isAndroidHardware);
+        };
+
+        $('btn-clear-folder-pin').addEventListener('click', () => {
+          folderPinCleared = true; $('inp-folder-pin').value = '';
+          $('inp-folder-pin').placeholder = 'Защита будет снята после сохранения';
+          $('btn-clear-folder-pin').classList.add('hidden');
+        });
+        $('btn-cancel-pin').addEventListener('click', () => {
+          $('folder-pin-modal').classList.add('hidden'); pendingPinTarget = null; pendingPinAction = null;
+        });
+        const submitFolderPin = () => {
+          if (!pendingPinTarget) return;
+          if (hashFolderPin($('inp-unlock-folder').value.trim()) === pendingPinTarget.pinHash) {
+            unlockedFolderIds.add(pendingPinTarget.id);
+            const cb = pendingPinAction;
+            $('folder-pin-modal').classList.add('hidden'); pendingPinTarget = null; pendingPinAction = null;
+            if (typeof cb === 'function') cb();
+          } else {
+            $('folder-pin-err').textContent = 'Неверный пароль / пин-код'; $('inp-unlock-folder').select();
+          }
+        };
+        $('btn-submit-pin').addEventListener('click', submitFolderPin);
+        $('inp-unlock-folder').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFolderPin(); });
+
+        $('btn-save-folder').addEventListener('click', () => {
+          saveSnap = null;
+          if (!$('inp-folder-name').value.trim()) return;
+          const pinVal = $('inp-folder-pin').value.trim();
+          if (editingFolderId) {
+            const fld = getFolderById(editingFolderId);
+            if (fld) {
+              if (pinVal) { fld.pinHash = hashFolderPin(pinVal); unlockedFolderIds.add(fld.id); }
+              else if (folderPinCleared) { fld.pinHash = ''; unlockedFolderIds.delete(fld.id); }
+            }
+          } else {
+            saveSnap = { prevLen: folders.length, pinVal };
+          }
+        }, true);
+
+        $('btn-save-folder').addEventListener('click', () => {
+          if (saveSnap && saveSnap.pinVal && folders.length > saveSnap.prevLen) {
+            const nf = folders[folders.length - 1];
+            nf.pinHash = hashFolderPin(saveSnap.pinVal);
+            unlockedFolderIds.add(nf.id);
+            saveData(); setFilter(currentFilter);
+          }
+          saveSnap = null;
+        });
+
+        const lockAllFolders = () => {
+          unlockedFolderIds.clear();
+          if (!editorScreen.classList.contains('hidden')) {
+            const cur = notes.find(n => n.id === activeNoteId);
+            if (cur && isFolderLocked(cur.folderId)) closeEditor();
+          }
+          if (currentFilter.startsWith('folder:') && isFolderLocked(currentFilter.slice(7))) setFilter('all');
+          else { renderFolderChips(); renderDrawerFolders(); renderNotesList(); }
+        };
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lockAllFolders(); });
+        document.addEventListener('deviceready', () => document.addEventListener('pause', lockAllFolders, false), false);
+      })();
+      // === КОНЕЦ ЗАЩИТЫ ПАПОК ===
 
       initPalettes();
       loadData().then(() => {

@@ -2683,35 +2683,52 @@
       });
       window.addEventListener('online', () => { if (syncCfg.autoSync && syncCfg.hasUnsynced) syncWithServer(true); });
 
-// === ЗАЩИТА ПАПОК ПИН-КОДОМ ===
+// === ЗАЩИТА ПАПОК И ЗАМЕТОК ПИН-КОДОМ ===
       (() => {
         const fcGrid = $('folder-colors-grid');
         if (fcGrid && fcGrid.parentElement) {
           fcGrid.parentElement.insertAdjacentHTML('afterend',
-            '<input id="inp-folder-pin" data-no-autosave class="modal-field" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Пароль / Пин-код (необязательно)" />' +
+            '<input id="inp-folder-pin" data-no-autosave class="modal-field" type="text" inputmode="numeric" autocomplete="off" placeholder="Пароль / Пин-код (необязательно)" />' +
             '<button type="button" id="btn-clear-folder-pin" class="modal-btn modal-btn-cancel hidden" style="align-self:flex-start; font-size:12px; padding:6px 10px;">🔓 Убрать защиту</button>'
           );
         }
+        const moreDiv = $('more-dropdown') ? $('more-dropdown').querySelector('.dropdown-divider') : null;
+        if (moreDiv) {
+          moreDiv.insertAdjacentHTML('beforebegin',
+            '<button id="action-note-pin" class="dropdown-item"><span style="width:18px; text-align:center; font-size:15px; line-height:1;">🔒</span><span id="action-note-pin-label">Защитить паролем...</span></button>'
+          );
+        }
         $('app-container').insertAdjacentHTML('beforeend',
-          '<div id="folder-pin-modal" class="modal-overlay hidden">' +
+          '<div id="pin-prompt-modal" class="modal-overlay hidden">' +
             '<div class="modal-card" style="max-width:340px;">' +
-              '<div id="folder-pin-title" class="modal-title">🔒 Папка защищена</div>' +
+              '<div id="pin-prompt-title" class="modal-title">🔒 Доступ ограничен</div>' +
               '<div class="modal-text">Введите пароль или пин-код:</div>' +
-              '<input id="inp-unlock-folder" data-no-autosave class="modal-field" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Пароль / Пин-код" />' +
-              '<div id="folder-pin-err" style="color:var(--danger-red); font-size:12px; font-weight:700; min-height:16px;"></div>' +
+              '<input id="inp-pin-unlock" data-no-autosave class="modal-field" type="text" inputmode="numeric" autocomplete="off" style="-webkit-text-security:disc;" placeholder="Пароль / Пин-код" />' +
+              '<div id="pin-prompt-err" style="color:var(--danger-red); font-size:12px; font-weight:700; min-height:16px;"></div>' +
               '<div class="modal-actions">' +
-                '<button id="btn-cancel-pin" class="modal-btn modal-btn-cancel">Отмена</button>' +
-                '<button id="btn-submit-pin" class="modal-btn modal-btn-confirm">Открыть</button>' +
+                '<button id="btn-pin-cancel" class="modal-btn modal-btn-cancel">Отмена</button>' +
+                '<button id="btn-pin-submit" class="modal-btn modal-btn-confirm">Открыть</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div id="note-pin-modal" class="modal-overlay hidden">' +
+            '<div class="modal-card" style="max-width:360px;">' +
+              '<div class="modal-title">🔒 Пароль на заметку</div>' +
+              '<input id="inp-note-pin-set" data-no-autosave class="modal-field" type="text" inputmode="numeric" autocomplete="off" placeholder="Введите новый пароль / пин-код" />' +
+              '<div class="modal-actions">' +
+                '<button id="btn-note-pin-remove" class="modal-btn modal-btn-danger hidden" style="margin-right:auto;">Снять пароль</button>' +
+                '<button id="btn-note-pin-cancel" class="modal-btn modal-btn-cancel">Отмена</button>' +
+                '<button id="btn-note-pin-save" class="modal-btn modal-btn-confirm">Сохранить</button>' +
               '</div>' +
             '</div>' +
           '</div>'
         );
 
         const unlockedFolderIds = new Set();
-        let pendingPinTarget = null, pendingPinAction = null, folderPinCleared = false;
-        let saveSnap = null;
+        const unlockedNoteIds = new Set();
+        let pendingPinHash = '', pendingPinCb = null, folderPinCleared = false, saveSnap = null;
 
-        function hashFolderPin(str) {
+        function hashPin(str) {
           let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
           for (let i = 0; i < str.length; i++) {
             const ch = str.charCodeAt(i);
@@ -2727,27 +2744,35 @@
           const fld = getFolderById(folderId);
           return !!(fld && fld.pinHash && !unlockedFolderIds.has(fld.id));
         }
-        function requestFolderUnlock(folderId, onSuccess) {
-          const fld = getFolderById(folderId);
-          if (!fld || !fld.pinHash || unlockedFolderIds.has(fld.id)) { onSuccess(); return; }
-          pendingPinTarget = fld; pendingPinAction = onSuccess;
-          $('folder-pin-title').textContent = '🔒 ' + fld.name;
-          $('inp-unlock-folder').value = ''; $('folder-pin-err').textContent = '';
-          $('folder-pin-modal').classList.remove('hidden');
-          setTimeout(() => $('inp-unlock-folder').focus(), 60);
+        function isNoteLocked(note) {
+          return !!(note && note.pinHash && !unlockedNoteIds.has(note.id));
+        }
+        function askPin(title, expectedHash, onSuccess) {
+          pendingPinHash = expectedHash; pendingPinCb = onSuccess;
+          $('pin-prompt-title').textContent = title;
+          $('inp-pin-unlock').value = ''; $('pin-prompt-err').textContent = '';
+          $('pin-prompt-modal').classList.remove('hidden');
+          setTimeout(() => $('inp-pin-unlock').focus(), 60);
         }
 
         const _origNormFolders = normalizeFolders;
         normalizeFolders = function(arr) {
           const res = _origNormFolders(arr);
-          (arr || []).forEach((f, i) => { if (res[i]) res[i].pinHash = typeof f.pinHash === 'string' ? f.pinHash : ''; });
+          (arr || []).forEach((f, i) => { if (res[i]) res[i].pinHash = (f && typeof f.pinHash === 'string') ? f.pinHash : ''; });
+          return res;
+        };
+        const _origNormNotes = normalizeNotes;
+        normalizeNotes = function(arr) {
+          const res = _origNormNotes(arr);
+          (arr || []).forEach((n, i) => { if (res[i]) res[i].pinHash = (n && typeof n.pinHash === 'string') ? n.pinHash : ''; });
           return res;
         };
 
         const _origSetFilter = setFilter;
         setFilter = function(filterKey) {
           if (typeof filterKey === 'string' && filterKey.startsWith('folder:') && isFolderLocked(filterKey.slice(7))) {
-            requestFolderUnlock(filterKey.slice(7), () => setFilter(filterKey));
+            const fld = getFolderById(filterKey.slice(7));
+            askPin('🔒 ' + fld.name, fld.pinHash, () => { unlockedFolderIds.add(fld.id); setFilter(filterKey); });
             return;
           }
           _origSetFilter(filterKey);
@@ -2756,8 +2781,13 @@
         const _origRenderNotesList = renderNotesList;
         renderNotesList = function() {
           const _all = notes;
-          try { notes = _all.filter(n => !isFolderLocked(n.folderId)); _origRenderNotesList(); }
-          finally { notes = _all; }
+          try {
+            notes = _all.filter(n => !isFolderLocked(n.folderId)).map(n => {
+              if (!isNoteLocked(n)) return n;
+              return { ...n, html: '🔒 Заметка защищена паролем', bg: 'theme', baseFontSize: 17, baseFontFamily: 'inherit', updatedAt: n.updatedAt + 0.001 };
+            });
+            _origRenderNotesList();
+          } finally { notes = _all; }
         };
 
         const _origRenderFolderChips = renderFolderChips;
@@ -2778,18 +2808,45 @@
           _origRenderDrawerFolders();
           const rows = drawerFoldersList.querySelectorAll('.drawer-item-row');
           folders.forEach((fld, idx) => {
-            const row = rows[idx];
-            if (!row || !isFolderLocked(fld.id)) return;
-            const lbl = row.querySelector('.d-label'), cnt = row.querySelector('.drawer-item > span:last-child');
-            if (lbl) lbl.textContent = '🔒 ' + fld.name;
-            if (cnt) cnt.textContent = '🔒';
+            const row = rows[idx]; if (!row) return;
+            const locked = isFolderLocked(fld.id), hasPin = !!fld.pinHash;
+            if (locked) {
+              const lbl = row.querySelector('.d-label'), cnt = row.querySelector('.drawer-item > span:last-child');
+              if (lbl) lbl.textContent = '🔒 ' + fld.name;
+              if (cnt) cnt.textContent = '🔒';
+            }
+            const editBtn = row.querySelector('.drawer-mini-btn');
+            const lockBtn = document.createElement('button');
+            lockBtn.type = 'button'; lockBtn.className = 'drawer-mini-btn';
+            lockBtn.textContent = locked ? '🔒' : '🔓';
+            if (hasPin && !locked) lockBtn.style.color = 'var(--fab-bg)';
+            lockBtn.title = locked ? 'Открыть папку' : (hasPin ? 'Заблокировать сейчас' : 'Поставить пароль');
+            lockBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (locked) {
+                closeDrawer();
+                askPin('🔒 ' + fld.name, fld.pinHash, () => { unlockedFolderIds.add(fld.id); setFilter('folder:' + fld.id); });
+              } else if (hasPin) {
+                unlockedFolderIds.delete(fld.id);
+                closeDrawer();
+                if (currentFilter === 'folder:' + fld.id) setFilter('all');
+                else { renderFolderChips(); renderDrawerFolders(); renderNotesList(); }
+                showToast('Папка заблокирована');
+              } else {
+                closeDrawer();
+                openFolderModal(fld.id);
+                setTimeout(() => $('inp-folder-pin').focus(), 80);
+              }
+            });
+            if (editBtn) row.insertBefore(lockBtn, editBtn); else row.appendChild(lockBtn);
           });
         };
 
         const _origOpenFolderModal = openFolderModal;
         openFolderModal = function(folderId) {
           if (folderId && isFolderLocked(folderId)) {
-            requestFolderUnlock(folderId, () => openFolderModal(folderId));
+            const fld = getFolderById(folderId);
+            askPin('🔒 ' + fld.name, fld.pinHash, () => { unlockedFolderIds.add(fld.id); openFolderModal(folderId); });
             return;
           }
           _origOpenFolderModal(folderId);
@@ -2800,12 +2857,31 @@
           $('btn-clear-folder-pin').classList.toggle('hidden', !(fld && fld.pinHash));
         };
 
+        const _origOpenNote = openNote;
+        openNote = function(noteId, startEditing = false) {
+          const note = notes.find(n => n.id === noteId);
+          if (note && isNoteLocked(note)) {
+            askPin('🔒 Заметка защищена', note.pinHash, () => { unlockedNoteIds.add(note.id); _origOpenNote(noteId, startEditing); });
+            return;
+          }
+          _origOpenNote(noteId, startEditing);
+          const lbl = $('action-note-pin-label');
+          if (lbl && note) lbl.textContent = note.pinHash ? 'Пароль заметки 🔒 (изменить)' : 'Защитить паролем...';
+        };
+
+        const _origOpenTrash = openTrashNoteModal;
+        openTrashNoteModal = function(note) {
+          if (note && isNoteLocked(note)) {
+            askPin('🔒 Заметка в корзине', note.pinHash, () => { unlockedNoteIds.add(note.id); _origOpenTrash(note); });
+            return;
+          }
+          _origOpenTrash(note);
+        };
+
         const _origHandleBack = handleBackAction;
         handleBackAction = function(isAndroidHardware = false) {
-          if (!$('folder-pin-modal').classList.contains('hidden')) {
-            $('folder-pin-modal').classList.add('hidden'); pendingPinTarget = null; pendingPinAction = null;
-            return true;
-          }
+          if (!$('pin-prompt-modal').classList.contains('hidden')) { $('pin-prompt-modal').classList.add('hidden'); pendingPinCb = null; return true; }
+          if (!$('note-pin-modal').classList.contains('hidden')) { $('note-pin-modal').classList.add('hidden'); return true; }
           return _origHandleBack(isAndroidHardware);
         };
 
@@ -2814,22 +2890,44 @@
           $('inp-folder-pin').placeholder = 'Защита будет снята после сохранения';
           $('btn-clear-folder-pin').classList.add('hidden');
         });
-        $('btn-cancel-pin').addEventListener('click', () => {
-          $('folder-pin-modal').classList.add('hidden'); pendingPinTarget = null; pendingPinAction = null;
-        });
-        const submitFolderPin = () => {
-          if (!pendingPinTarget) return;
-          if (hashFolderPin($('inp-unlock-folder').value.trim()) === pendingPinTarget.pinHash) {
-            unlockedFolderIds.add(pendingPinTarget.id);
-            const cb = pendingPinAction;
-            $('folder-pin-modal').classList.add('hidden'); pendingPinTarget = null; pendingPinAction = null;
+        $('btn-pin-cancel').addEventListener('click', () => { $('pin-prompt-modal').classList.add('hidden'); pendingPinCb = null; });
+        const submitPin = () => {
+          if (hashPin($('inp-pin-unlock').value.trim()) === pendingPinHash) {
+            const cb = pendingPinCb; $('pin-prompt-modal').classList.add('hidden'); pendingPinCb = null;
             if (typeof cb === 'function') cb();
-          } else {
-            $('folder-pin-err').textContent = 'Неверный пароль / пин-код'; $('inp-unlock-folder').select();
-          }
+          } else { $('pin-prompt-err').textContent = 'Неверный пароль / пин-код'; $('inp-pin-unlock').select(); }
         };
-        $('btn-submit-pin').addEventListener('click', submitFolderPin);
-        $('inp-unlock-folder').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitFolderPin(); });
+        $('btn-pin-submit').addEventListener('click', submitPin);
+        $('inp-pin-unlock').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitPin(); });
+
+        if ($('action-note-pin')) {
+          $('action-note-pin').addEventListener('click', () => {
+            closeDropdowns();
+            const note = notes.find(n => n.id === activeNoteId); if (!note) return;
+            $('inp-note-pin-set').value = '';
+            $('inp-note-pin-set').placeholder = note.pinHash ? 'Новый пароль (или нажмите «Снять»)' : 'Введите пароль / пин-код';
+            $('btn-note-pin-remove').classList.toggle('hidden', !note.pinHash);
+            $('note-pin-modal').classList.remove('hidden');
+            setTimeout(() => $('inp-note-pin-set').focus(), 60);
+          });
+        }
+        $('btn-note-pin-cancel').addEventListener('click', () => $('note-pin-modal').classList.add('hidden'));
+        $('btn-note-pin-save').addEventListener('click', () => {
+          const note = notes.find(n => n.id === activeNoteId), val = $('inp-note-pin-set').value.trim();
+          if (!note) return;
+          if (!val) { showToast('Введите пароль или пин-код'); $('inp-note-pin-set').focus(); return; }
+          note.pinHash = hashPin(val); note.updatedAt = Date.now(); unlockedNoteIds.add(note.id);
+          saveData(); $('note-pin-modal').classList.add('hidden');
+          if ($('action-note-pin-label')) $('action-note-pin-label').textContent = 'Пароль заметки 🔒 (изменить)';
+          showToast('Пароль на заметку установлен');
+        });
+        $('btn-note-pin-remove').addEventListener('click', () => {
+          const note = notes.find(n => n.id === activeNoteId); if (!note) return;
+          note.pinHash = ''; note.updatedAt = Date.now(); unlockedNoteIds.delete(note.id);
+          saveData(); $('note-pin-modal').classList.add('hidden');
+          if ($('action-note-pin-label')) $('action-note-pin-label').textContent = 'Защитить паролем...';
+          showToast('Пароль с заметки снят');
+        });
 
         $('btn-save-folder').addEventListener('click', () => {
           saveSnap = null;
@@ -2838,37 +2936,33 @@
           if (editingFolderId) {
             const fld = getFolderById(editingFolderId);
             if (fld) {
-              if (pinVal) { fld.pinHash = hashFolderPin(pinVal); unlockedFolderIds.add(fld.id); }
+              if (pinVal) { fld.pinHash = hashPin(pinVal); unlockedFolderIds.add(fld.id); }
               else if (folderPinCleared) { fld.pinHash = ''; unlockedFolderIds.delete(fld.id); }
             }
-          } else {
-            saveSnap = { prevLen: folders.length, pinVal };
-          }
+          } else saveSnap = { prevLen: folders.length, pinVal };
         }, true);
-
         $('btn-save-folder').addEventListener('click', () => {
           if (saveSnap && saveSnap.pinVal && folders.length > saveSnap.prevLen) {
             const nf = folders[folders.length - 1];
-            nf.pinHash = hashFolderPin(saveSnap.pinVal);
-            unlockedFolderIds.add(nf.id);
+            nf.pinHash = hashPin(saveSnap.pinVal); unlockedFolderIds.add(nf.id);
             saveData(); setFilter(currentFilter);
           }
           saveSnap = null;
         });
 
-        const lockAllFolders = () => {
-          unlockedFolderIds.clear();
+        const lockAllOnBg = () => {
+          unlockedFolderIds.clear(); unlockedNoteIds.clear();
           if (!editorScreen.classList.contains('hidden')) {
             const cur = notes.find(n => n.id === activeNoteId);
-            if (cur && isFolderLocked(cur.folderId)) closeEditor();
+            if (cur && (isFolderLocked(cur.folderId) || isNoteLocked(cur))) closeEditor();
           }
           if (currentFilter.startsWith('folder:') && isFolderLocked(currentFilter.slice(7))) setFilter('all');
           else { renderFolderChips(); renderDrawerFolders(); renderNotesList(); }
         };
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lockAllFolders(); });
-        document.addEventListener('deviceready', () => document.addEventListener('pause', lockAllFolders, false), false);
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') lockAllOnBg(); });
+        document.addEventListener('deviceready', () => document.addEventListener('pause', lockAllOnBg, false), false);
       })();
-      // === КОНЕЦ ЗАЩИТЫ ПАПОК ===
+      // === КОНЕЦ ЗАЩИТЫ ===
 
       initPalettes();
       loadData().then(() => {
